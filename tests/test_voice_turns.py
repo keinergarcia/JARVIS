@@ -13,7 +13,7 @@ from jarvis.service.runtime import JarvisRuntime
 from jarvis.voice.echo import EchoGuard
 from jarvis.voice.manager import VoiceManager
 from jarvis.voice.trace import VoiceTurnTrace
-from jarvis.voice.vad import SileroVAD, create_segmenter
+from jarvis.voice.vad import SileroVAD, SpeechSegment, create_segmenter
 from jarvis.voice.wake import WakeEvent
 
 
@@ -639,7 +639,9 @@ def test_audio_player_reports_first_written_block(monkeypatch):
             return FakeStream()
 
     monkeypatch.setattr(audio_module, "sd", FakeSD)
-    player = audio_module.AudioPlayer(load_config(reload=True))
+    config = load_config(reload=True).model_copy(deep=True)
+    config.voice.output_device = None
+    player = audio_module.AudioPlayer(config)
     calls: list[int] = []
     ok = player.play_pcm(
         np.zeros(4096, dtype=np.float32),
@@ -711,7 +713,9 @@ def test_audio_player_stop_does_not_wait_for_playback(monkeypatch):
             return FakeStream(**kwargs)
 
     monkeypatch.setattr(audio_module, "sd", FakeSD)
-    player = audio_module.AudioPlayer(load_config(reload=True))
+    config = load_config(reload=True).model_copy(deep=True)
+    config.voice.output_device = None
+    player = audio_module.AudioPlayer(config)
     pcm = np.zeros(48000, dtype=np.float32)
     thread = threading.Thread(target=player.play_pcm, args=(pcm, 16000), daemon=True)
     thread.start()
@@ -825,3 +829,42 @@ def test_real_vad_keeps_a_700ms_pause_inside_the_same_turn(piper_speech):
     finally:
         manager._stop.set()
         runtime.shutdown()
+
+
+def test_empty_stt_keeps_listening_instead_of_going_idle():
+    class EmptySTT:
+        def transcribe(self, audio, **kwargs):
+            return SimpleNamespace(
+                text="",
+                model="fake",
+                language="es",
+                error="",
+                duration=0.1,
+                probability=0.0,
+                latency_ms=4,
+                available=True,
+            )
+
+        def status(self):
+            return {}
+
+    harness = _ManagerHarness(state="processing")
+    try:
+        harness.manager.stt = EmptySTT()
+        harness.manager._state = "processing"
+        segment = SpeechSegment(
+            audio=np.zeros(8000, dtype=np.float32),
+            duration=0.5,
+            started_at=time.time(),
+            ended_at=time.time(),
+            voiced_ms=64,
+        )
+        harness.manager._process_segment(
+            segment,
+            harness.manager._generation,
+            "stt",
+        )
+        assert harness.manager._state == "listening"
+        assert harness.manager._listen_deadline > time.time() + 3
+    finally:
+        harness.close()

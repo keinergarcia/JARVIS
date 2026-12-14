@@ -695,7 +695,13 @@ class VoiceManager:
                 self._finish_manual(
                     {"ok": False, "error": result.error or "no se detectó voz"}
                 )
-            self._set_state("idle")
+                self._set_state("idle")
+                return
+            # Una pausa después de «JARVIS» (o un ruido corto) no debe cerrar
+            # el turno: se sigue escuchando unos segundos sin repetir la wake
+            # word. Antes se volvía a idle y la instrucción se perdía.
+            self._listen_deadline = time.time() + 6.0
+            self._set_state("listening")
             return
         text = result.text.strip()
         if self._manual_request:
