@@ -1,0 +1,32 @@
+# JARVIS local runtime data
+data/
+models/
+*.log
+.venv/
+__pycache__/
+.pytest_cache/
+node_modules/
+opencode-plugin/node_modules/
+backups/
+config/jarvis.json.tmp
+/dist/
+
+# Artefactos de pruebas y capturas privadas del escritorio
+.playwright-mcp/
+dashboard-censura-*.png
+docs/evidence/voice-enabled-1440.png
+
+# Skills vendorizadas de OpenCode (41 MB de assets); se instalan aparte
+.opencode/skills/
+
+# Credenciales y material sensible (nunca deben publicarse)
+.env
+.env.*
+config/secrets.json
+*.db
+*.db-wal
+*.db-shm
+*.pem
+*.key
+
+.audit/

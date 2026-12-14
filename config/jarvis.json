@@ -1,0 +1,207 @@
+{
+  "$schema": "./config.schema.json",
+  "name": "JARVIS",
+  "wake_word": "JARVIS",
+  "language": "es",
+  "voice": {
+    "enabled": true,
+    "activation": "wake_word",
+    "wake_word_engine": "openwakeword",
+    "wake_models": [
+      "hey_jarvis_v0.1.onnx"
+    ],
+    "wake_threshold": 0.55,
+    "openwakeword_enabled": false,
+    "exact_keyword_fallback": true,
+    "exact_keyword_engine": "vosk",
+    "vosk_model": "vosk-model-small-es-0.42",
+    "wake_min_rms": 0.006,
+    "vad": "silero",
+    "stt": "faster-whisper",
+    "stt_model": "small",
+    "stt_device": "cpu",
+    "stt_compute_type": "int8",
+    "stt_cpu_threads": 4,
+    "stt_hotwords": "JARVIS, abre, cierra, qu? hora es, analiza la pantalla, lee la pantalla, Chrome, inc?gnito, cursor, mouse",
+    "tts": "piper",
+    "tts_voice": "es_ES-davefx-medium",
+    "tts_volume": 0.9,
+    "tts_effects": true,
+    "speak_full_responses": true,
+    "input_device": "Micrófono (Realtek(R) Audio)",
+    "output_device": null,
+    "follow_up_seconds": 8.0,
+    "silence_ms": 650,
+    "pre_roll_ms": 400,
+    "vad_threshold": 0.5,
+    "min_speech_ms": 220,
+    "max_utterance_seconds": 45.0,
+    "barge_in": true,
+    "barge_in_min_speech_ms": 280,
+    "barge_in_start_guard_ms": 120,
+    "barge_in_threshold": 0.62,
+    "echo_guard": true,
+    "echo_correlation_threshold": 0.55,
+    "echo_energy_ratio": 1.8,
+    "instant_listen": true,
+    "ask_on_wake": true,
+    "wake_prompt": "¿Qué necesita, señor?",
+    "save_audio": false,
+    "announce_wake": false
+  },
+  "vision": {
+    "enabled": true,
+    "continuous": true,
+    "all_monitors": true,
+    "capture_backend": "dxgi",
+    "fps": 5.0,
+    "change_detection": true,
+    "change_threshold": 0.012,
+    "keyframe_interval_seconds": 15.0,
+    "ocr": true,
+    "ocr_max_width": 2560,
+    "ocr_on_change": true,
+    "ocr_min_interval_seconds": 6.0,
+    "skip_own_dashboard_ocr": true,
+    "store_frames": true,
+    "frame_max_width": 1600,
+    "vlm_analysis": "on_demand_and_events",
+    "vlm_provider": "opencode",
+    "vlm_event_analysis": false,
+    "vlm_cooldown_seconds": 20.0,
+    "vlm_max_width": 1024,
+    "monitor_ids": []
+  },
+  "privacy": {
+    "local_wake_detection": true,
+    "save_audio": false,
+    "cloud_images": true,
+    "retention_days": 2,
+    "auto_purge": false,
+    "max_stored_frames": 500,
+    "allow_desktop_actions": true,
+    "require_action_approval": false,
+    "action_timeout_seconds": 60,
+    "log_user_text": true
+  },
+  "intelligence": {
+    "provider": "opencode",
+    "max_context_chars": 6000,
+    "temperature": 0.25,
+    "opencode": {
+      "enabled": true,
+      "cli_path": "",
+      "model": "opencode/muse-ember-1.1-free",
+      "agent": "",
+      "timeout_seconds": 60,
+      "persistent_session": false,
+      "allow_tools": false,
+      "transport": "cli",
+      "streaming": false,
+      "probe_via_http": true
+    },
+    "lmstudio": {
+      "enabled": true,
+      "base_url": "http://127.0.0.1:1234/v1",
+      "model": "qwen3.8-9b-distill-uncensored-heretic",
+      "timeout_seconds": 120,
+      "max_tokens": 2048,
+      "auto_load": true
+    },
+    "gemini": {
+      "enabled": false,
+      "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+      "model": "gemini-2.5-flash",
+      "api_key_env": "GEMINI_API_KEY",
+      "timeout_seconds": 120
+    },
+    "openrouter": {
+      "enabled": false,
+      "base_url": "https://openrouter.ai/api/v1",
+      "model": "google/gemini-2.5-flash",
+      "api_key_env": "OPENROUTER_API_KEY",
+      "timeout_seconds": 120
+    },
+    "cloud_vision": {
+      "enabled": true,
+      "provider": "opencode",
+      "model": "opencode-go/glm-5.3-flash",
+      "timeout_seconds": 180
+    },
+    "openai_compatible": {}
+  },
+  "integration": {
+    "opencode_plugin": true,
+    "mcp": true,
+    "skill": true
+  },
+  "capture": {
+    "cursor": true,
+    "dxgi_device_idx": 0,
+    "settle_ms": 120,
+    "error_backoff_seconds": 2.0
+  },
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8765,
+    "open_browser": false
+  },
+  "dashboard": {
+    "enabled": true,
+    "overlay": true,
+    "refresh_ms": 1000,
+    "preview_fps": 1.0
+  },
+  "automation": {
+    "allowed_actions": [
+      "focus_window",
+      "type_text",
+      "send_keys",
+      "click",
+      "scroll",
+      "open_app",
+      "open_url",
+      "click_text"
+    ],
+    "allow_mouse_movement": false
+  },
+  "logging": {
+    "level": "INFO",
+    "max_bytes": 10485760,
+    "backup_count": 3
+  },
+  "maintenance": {
+    "enabled": true,
+    "cleanup_interval_seconds": 30,
+    "vlm_idle_unload_seconds": 180,
+    "unload_lmstudio_when_idle": true,
+    "unload_stt_when_idle": true,
+    "stt_idle_unload_seconds": 300
+  },
+  "memory": {
+    "embedding_model": "",
+    "embedding_base_url": "http://127.0.0.1:1234/v1",
+    "embedding_api_key_env": "",
+    "embedding_timeout_seconds": 30
+  },
+  "brain": {
+    "enabled": true,
+    "db_path": "data/brain.db",
+    "sources": [
+      "docs",
+      "README.md",
+      "DESIGN.md"
+    ],
+    "ingest_existing_voice_turns": true,
+    "legacy_turn_limit": 500,
+    "chunk_chars": 1200,
+    "chunk_overlap": 150,
+    "search_limit": 6,
+    "context_chars": 1200,
+    "queue_size": 64,
+    "embed_chunks": false,
+    "backup_on_start": true,
+    "backup_retention": 8,
+    "llm_enrichment": false
+  }
+}

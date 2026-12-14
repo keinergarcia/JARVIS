@@ -1,0 +1,39 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "jarvis": {
+        "type": "local",
+        "command": [
+          "C:\\Users\\Keine\\Desktop\\PROYECTOS\\JARVIS\\.venv\\Scripts\\python.exe",
+          "C:\\Users\\Keine\\Desktop\\PROYECTOS\\JARVIS\\mcp-server\\server.py"
+        ],
+        "cwd": "C:\\Users\\Keine\\Desktop\\PROYECTOS\\JARVIS",
+        "codemode": false,
+        "timeout": {
+          "startup": 45000,
+          "catalog": 30000,
+          "execution": 240000
+        }
+      },
+      "figma": {
+        "type": "remote",
+        "url": "https://mcp.figma.com/mcp"
+      },
+      "playwright": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "@playwright/mcp@latest"
+        ]
+      }
+    }
+  },
+  "skills": [
+    "./skills"
+  ],
+  "plugins": [
+    "C:\\Users\\Keine\\Desktop\\PROYECTOS\\JARVIS\\opencode-plugin"
+  ]
+}

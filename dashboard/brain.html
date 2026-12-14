@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="jarvis-token" content="__JARVIS_TOKEN__">
+  <meta name="jarvis-refresh" content="__JARVIS_REFRESH_MS__">
+  <meta name="color-scheme" content="dark">
+  <title>J.A.R.V.I.S. · BRAIN 3D</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23020a12' stroke='%234de2ff' stroke-width='1.5'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%234de2ff' stroke-opacity='.45'/%3E%3Ccircle cx='16' cy='16' r='2.4' fill='%234de2ff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/brain.css">
+</head>
+<body>
+  <canvas id="brain-canvas" aria-label="Grafo 3D de la memoria de JARVIS" role="img"></canvas>
+  <div class="brain-vignette" aria-hidden="true"></div>
+  <div class="brain-scan" aria-hidden="true"></div>
+
+  <header class="brain-top">
+    <div class="brain-brand">
+      <a class="brain-back" href="/dashboard" title="Volver al dashboard" aria-label="Volver al dashboard">←</a>
+      <div class="brain-orbit" aria-hidden="true"><span></span></div>
+      <div>
+        <h1>J.A.R.V.I.S. <em>BRAIN 3D</em></h1>
+        <p>Memoria persistente · conocimiento local · aprendizaje continuo</p>
+      </div>
+    </div>
+    <div class="brain-health">
+      <span class="health-dot" id="health-dot"></span>
+      <span id="health-label">CONECTANDO</span>
+      <span class="health-sep">/</span>
+      <span id="health-queue">cola 0</span>
+      <span class="health-sep">/</span>
+      <span id="health-nodes">0 nodos</span>
+    </div>
+  </header>
+
+  <button class="mobile-filter-button" id="mobile-filters" type="button" aria-label="Abrir filtros">FILTROS</button>
+
+  <aside class="brain-panel brain-left" aria-label="Filtros y proyectos">
+    <div class="panel-block">
+      <label class="field-label" for="brain-search">BUSCAR EN LA MEMORIA</label>
+      <div class="search-wrap">
+        <input id="brain-search" type="search" placeholder="proyecto, idea, error, persona…" autocomplete="off" spellcheck="false">
+        <kbd>/</kbd>
+      </div>
+      <div class="search-hint" id="search-hint">Búsqueda léxica + entidades + grafo</div>
+    </div>
+
+    <div class="panel-block">
+      <div class="panel-heading"><span>TIPOS</span><button class="text-button" id="clear-filters">LIMPIAR</button></div>
+      <div class="chips" id="kind-chips">
+        <button class="chip active" data-kind="">TODO</button>
+        <button class="chip" data-kind="episode">CONVERSACIÓN</button>
+        <button class="chip" data-kind="semantic">CONOCIMIENTO</button>
+        <button class="chip" data-kind="procedural">PROCEDIMIENTO</button>
+        <button class="chip" data-kind="decision">DECISIÓN</button>
+        <button class="chip" data-kind="solution">SOLUCIÓN</button>
+        <button class="chip" data-kind="document">DOCUMENTO</button>
+        <button class="chip" data-kind="project">PROYECTO</button>
+        <button class="chip" data-kind="entity">ENTIDAD</button>
+      </div>
+    </div>
+
+    <div class="panel-block">
+      <div class="panel-heading"><span>PROYECTOS</span><button class="text-button" id="refresh-projects">ACTUALIZAR</button></div>
+      <select id="project-select" class="select" aria-label="Filtrar por proyecto">
+        <option value="">Todos los proyectos</option>
+      </select>
+      <div class="project-list" id="project-list"></div>
+    </div>
+
+    <div class="panel-block">
+      <div class="panel-heading"><span>CONFIANZA MÍNIMA</span><output id="confidence-value">0.00</output></div>
+      <input id="confidence-range" class="range" type="range" min="0" max="0.95" step="0.05" value="0">
+      <div class="panel-heading"><span>VENTANA TEMPORAL</span><output id="time-value">TODO</output></div>
+      <input id="time-range" class="range" type="range" min="0" max="5" step="1" value="0">
+    </div>
+
+    <div class="panel-block">
+      <div class="panel-heading"><span>FUENTES AUTORIZADAS</span><button class="text-button" id="scan-sources">ESCANEAR</button></div>
+      <div class="source-list" id="source-list"><span class="muted">Cargando…</span></div>
+    </div>
+  </aside>
+
+  <aside class="brain-panel brain-right" id="detail-panel" aria-label="Detalle del recuerdo">
+    <div class="detail-empty" id="detail-empty">
+      <div class="detail-glyph" aria-hidden="true">◎</div>
+      <h2>Selecciona un nodo</h2>
+      <p>Consulta el recuerdo, su fuente, su fecha, su confianza y sus conexiones.</p>
+    </div>
+    <div class="detail-content" id="detail-content" hidden>
+      <div class="detail-kicker"><span id="detail-kind">—</span><button class="icon-button" id="detail-close" title="Cerrar" aria-label="Cerrar detalle">×</button></div>
+      <h2 id="detail-title">—</h2>
+      <div class="detail-meta" id="detail-meta"></div>
+      <div class="detail-section">
+        <h3>RECUERDO</h3>
+        <pre id="detail-body" class="detail-body"></pre>
+      </div>
+      <div class="detail-section" id="detail-entities-section">
+        <h3>ENTIDADES</h3>
+        <div class="chips small" id="detail-entities"></div>
+      </div>
+      <div class="detail-section">
+        <h3>CONEXIONES</h3>
+        <div class="connection-list" id="detail-connections"></div>
+      </div>
+      <div class="detail-section">
+        <h3>HISTORIAL DE VERSIONES</h3>
+        <div class="version-list" id="detail-versions"></div>
+      </div>
+      <div class="detail-section feedback">
+        <h3>FEEDBACK</h3>
+        <div class="feedback-row">
+          <button class="icon-button" data-feedback="1" title="Recuerdo útil">+</button>
+          <button class="icon-button" data-feedback="-1" title="Recuerdo incorrecto">−</button>
+          <input id="feedback-comment" type="text" placeholder="corrección opcional" maxlength="500">
+          <button class="text-button" id="feedback-send">ENVIAR</button>
+        </div>
+        <div class="muted" id="feedback-status"></div>
+      </div>
+    </div>
+  </aside>
+
+  <footer class="brain-bottom">
+    <div class="bottom-block timeline-block">
+      <div class="panel-heading"><span>LÍNEA DE TIEMPO</span><span class="muted" id="timeline-label">últimos recuerdos</span></div>
+      <div class="timeline" id="timeline"></div>
+    </div>
+    <div class="bottom-block">
+      <div class="panel-heading"><span>APRENDIZAJE EN VIVO</span><span class="live-dot"></span></div>
+      <div class="feed" id="learning-feed"></div>
+    </div>
+    <div class="bottom-block metrics-block">
+      <div class="panel-heading"><span>MÉTRICAS DEL CEREBRO</span></div>
+      <div class="metric-grid">
+        <div><strong id="metric-nodes">0</strong><span>nodos</span></div>
+        <div><strong id="metric-edges">0</strong><span>conexiones</span></div>
+        <div><strong id="metric-docs">0</strong><span>fuentes</span></div>
+        <div><strong id="metric-queue">0</strong><span>cola</span></div>
+        <div><strong id="metric-db">0</strong><span>MB</span></div>
+      </div>
+    </div>
+  </footer>
+
+  <div class="brain-toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/static/brain.js" defer></script>
+</body>
+</html>

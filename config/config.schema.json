@@ -1,0 +1,1193 @@
+{
+  "$defs": {
+    "AutomationConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_mouse_movement": {
+          "default": false,
+          "title": "Allow Mouse Movement",
+          "type": "boolean"
+        },
+        "allowed_actions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Allowed Actions",
+          "type": "array"
+        }
+      },
+      "title": "AutomationConfig",
+      "type": "object"
+    },
+    "BrainConfig": {
+      "additionalProperties": false,
+      "description": "Local JARVIS BRAIN settings.\n\nThe brain uses its own SQLite database. It never changes the existing\n``jarvis.db`` schema and can be disabled without affecting voice or tools.",
+      "properties": {
+        "backup_on_start": {
+          "default": false,
+          "title": "Backup On Start",
+          "type": "boolean"
+        },
+        "backup_retention": {
+          "default": 5,
+          "maximum": 30,
+          "minimum": 0,
+          "title": "Backup Retention",
+          "type": "integer"
+        },
+        "chunk_chars": {
+          "default": 1200,
+          "maximum": 4000,
+          "minimum": 300,
+          "title": "Chunk Chars",
+          "type": "integer"
+        },
+        "chunk_overlap": {
+          "default": 150,
+          "maximum": 800,
+          "minimum": 0,
+          "title": "Chunk Overlap",
+          "type": "integer"
+        },
+        "context_chars": {
+          "default": 1200,
+          "maximum": 4000,
+          "minimum": 200,
+          "title": "Context Chars",
+          "type": "integer"
+        },
+        "db_path": {
+          "default": "data/brain.db",
+          "title": "Db Path",
+          "type": "string"
+        },
+        "embed_chunks": {
+          "default": false,
+          "title": "Embed Chunks",
+          "type": "boolean"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "exclude": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Exclude",
+          "type": "array"
+        },
+        "ingest_existing_voice_turns": {
+          "default": true,
+          "title": "Ingest Existing Voice Turns",
+          "type": "boolean"
+        },
+        "legacy_turn_limit": {
+          "default": 500,
+          "maximum": 5000,
+          "minimum": 0,
+          "title": "Legacy Turn Limit",
+          "type": "integer"
+        },
+        "llm_enrichment": {
+          "default": false,
+          "title": "Llm Enrichment",
+          "type": "boolean"
+        },
+        "max_file_bytes": {
+          "default": 4000000,
+          "maximum": 50000000,
+          "minimum": 1024,
+          "title": "Max File Bytes",
+          "type": "integer"
+        },
+        "max_files_per_scan": {
+          "default": 1500,
+          "maximum": 20000,
+          "minimum": 1,
+          "title": "Max Files Per Scan",
+          "type": "integer"
+        },
+        "queue_size": {
+          "default": 64,
+          "maximum": 512,
+          "minimum": 4,
+          "title": "Queue Size",
+          "type": "integer"
+        },
+        "search_limit": {
+          "default": 6,
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Search Limit",
+          "type": "integer"
+        },
+        "sources": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Sources",
+          "type": "array"
+        }
+      },
+      "title": "BrainConfig",
+      "type": "object"
+    },
+    "CaptureConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "cursor": {
+          "default": false,
+          "title": "Cursor",
+          "type": "boolean"
+        },
+        "dxgi_device_idx": {
+          "default": 0,
+          "title": "Dxgi Device Idx",
+          "type": "integer"
+        },
+        "error_backoff_seconds": {
+          "default": 2.0,
+          "maximum": 30.0,
+          "minimum": 0.2,
+          "title": "Error Backoff Seconds",
+          "type": "number"
+        },
+        "settle_ms": {
+          "default": 120,
+          "maximum": 2000,
+          "minimum": 0,
+          "title": "Settle Ms",
+          "type": "integer"
+        }
+      },
+      "title": "CaptureConfig",
+      "type": "object"
+    },
+    "CloudVisionSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "model": {
+          "default": "opencode/nemotron-3.5-super-vl-free",
+          "title": "Model",
+          "type": "string"
+        },
+        "provider": {
+          "const": "opencode",
+          "default": "opencode",
+          "title": "Provider",
+          "type": "string"
+        },
+        "timeout_seconds": {
+          "default": 180,
+          "maximum": 600,
+          "minimum": 20,
+          "title": "Timeout Seconds",
+          "type": "integer"
+        }
+      },
+      "title": "CloudVisionSettings",
+      "type": "object"
+    },
+    "DashboardConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "overlay": {
+          "default": true,
+          "title": "Overlay",
+          "type": "boolean"
+        },
+        "preview_fps": {
+          "default": 1.0,
+          "maximum": 5.0,
+          "minimum": 0.1,
+          "title": "Preview Fps",
+          "type": "number"
+        },
+        "refresh_ms": {
+          "default": 1000,
+          "maximum": 10000,
+          "minimum": 250,
+          "title": "Refresh Ms",
+          "type": "integer"
+        }
+      },
+      "title": "DashboardConfig",
+      "type": "object"
+    },
+    "GeminiSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "api_key_env": {
+          "default": "GEMINI_API_KEY",
+          "title": "Api Key Env",
+          "type": "string"
+        },
+        "base_url": {
+          "default": "https://generativelanguage.googleapis.com/v1beta/openai",
+          "title": "Base Url",
+          "type": "string"
+        },
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "model": {
+          "default": "gemini-2.5-flash",
+          "title": "Model",
+          "type": "string"
+        },
+        "timeout_seconds": {
+          "default": 120,
+          "maximum": 600,
+          "minimum": 10,
+          "title": "Timeout Seconds",
+          "type": "integer"
+        }
+      },
+      "title": "GeminiSettings",
+      "type": "object"
+    },
+    "IntegrationConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "mcp": {
+          "default": true,
+          "title": "Mcp",
+          "type": "boolean"
+        },
+        "opencode_plugin": {
+          "default": true,
+          "title": "Opencode Plugin",
+          "type": "boolean"
+        },
+        "skill": {
+          "default": true,
+          "title": "Skill",
+          "type": "boolean"
+        }
+      },
+      "title": "IntegrationConfig",
+      "type": "object"
+    },
+    "IntelligenceConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "cloud_vision": {
+          "$ref": "#/$defs/CloudVisionSettings"
+        },
+        "gemini": {
+          "$ref": "#/$defs/GeminiSettings"
+        },
+        "lmstudio": {
+          "$ref": "#/$defs/LMStudioSettings"
+        },
+        "max_context_chars": {
+          "default": 6000,
+          "maximum": 50000,
+          "minimum": 500,
+          "title": "Max Context Chars",
+          "type": "integer"
+        },
+        "openai_compatible": {
+          "additionalProperties": true,
+          "title": "Openai Compatible",
+          "type": "object"
+        },
+        "opencode": {
+          "$ref": "#/$defs/OpenCodeSettings"
+        },
+        "openrouter": {
+          "$ref": "#/$defs/OpenRouterSettings"
+        },
+        "provider": {
+          "default": "opencode",
+          "title": "Provider",
+          "type": "string"
+        },
+        "temperature": {
+          "default": 0.25,
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "title": "Temperature",
+          "type": "number"
+        }
+      },
+      "title": "IntelligenceConfig",
+      "type": "object"
+    },
+    "LMStudioSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "auto_load": {
+          "default": true,
+          "title": "Auto Load",
+          "type": "boolean"
+        },
+        "base_url": {
+          "default": "http://127.0.0.1:1234/v1",
+          "title": "Base Url",
+          "type": "string"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "max_tokens": {
+          "default": 2048,
+          "maximum": 8192,
+          "minimum": 32,
+          "title": "Max Tokens",
+          "type": "integer"
+        },
+        "model": {
+          "default": "qwen3.8-9b-distill-uncensored-heretic",
+          "title": "Model",
+          "type": "string"
+        },
+        "timeout_seconds": {
+          "default": 120,
+          "maximum": 600,
+          "minimum": 5,
+          "title": "Timeout Seconds",
+          "type": "integer"
+        }
+      },
+      "title": "LMStudioSettings",
+      "type": "object"
+    },
+    "LoggingConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "backup_count": {
+          "default": 3,
+          "maximum": 30,
+          "minimum": 0,
+          "title": "Backup Count",
+          "type": "integer"
+        },
+        "level": {
+          "default": "INFO",
+          "enum": [
+            "DEBUG",
+            "INFO",
+            "WARNING",
+            "ERROR",
+            "CRITICAL"
+          ],
+          "title": "Level",
+          "type": "string"
+        },
+        "max_bytes": {
+          "default": 10485760,
+          "minimum": 65536,
+          "title": "Max Bytes",
+          "type": "integer"
+        }
+      },
+      "title": "LoggingConfig",
+      "type": "object"
+    },
+    "MaintenanceConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "cleanup_interval_seconds": {
+          "default": 30,
+          "maximum": 600,
+          "minimum": 10,
+          "title": "Cleanup Interval Seconds",
+          "type": "integer"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "stt_idle_unload_seconds": {
+          "default": 300,
+          "maximum": 86400,
+          "minimum": 60,
+          "title": "Stt Idle Unload Seconds",
+          "type": "integer"
+        },
+        "unload_lmstudio_when_idle": {
+          "default": true,
+          "title": "Unload Lmstudio When Idle",
+          "type": "boolean"
+        },
+        "unload_stt_when_idle": {
+          "default": true,
+          "title": "Unload Stt When Idle",
+          "type": "boolean"
+        },
+        "vlm_idle_unload_seconds": {
+          "default": 180,
+          "maximum": 86400,
+          "minimum": 30,
+          "title": "Vlm Idle Unload Seconds",
+          "type": "integer"
+        }
+      },
+      "title": "MaintenanceConfig",
+      "type": "object"
+    },
+    "MemoryConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "embedding_api_key_env": {
+          "default": "",
+          "title": "Embedding Api Key Env",
+          "type": "string"
+        },
+        "embedding_base_url": {
+          "default": "http://127.0.0.1:1234/v1",
+          "title": "Embedding Base Url",
+          "type": "string"
+        },
+        "embedding_model": {
+          "default": "",
+          "title": "Embedding Model",
+          "type": "string"
+        },
+        "embedding_timeout_seconds": {
+          "default": 30,
+          "maximum": 300,
+          "minimum": 5,
+          "title": "Embedding Timeout Seconds",
+          "type": "integer"
+        }
+      },
+      "title": "MemoryConfig",
+      "type": "object"
+    },
+    "OpenCodeSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "default": "",
+          "title": "Agent",
+          "type": "string"
+        },
+        "allow_tools": {
+          "default": false,
+          "title": "Allow Tools",
+          "type": "boolean"
+        },
+        "cli_path": {
+          "default": "",
+          "title": "Cli Path",
+          "type": "string"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "http_base_url": {
+          "default": "",
+          "title": "Http Base Url",
+          "type": "string"
+        },
+        "http_event_timeout_seconds": {
+          "default": 120.0,
+          "maximum": 600.0,
+          "minimum": 5.0,
+          "title": "Http Event Timeout Seconds",
+          "type": "number"
+        },
+        "http_timeout_seconds": {
+          "default": 10.0,
+          "maximum": 120.0,
+          "minimum": 1.0,
+          "title": "Http Timeout Seconds",
+          "type": "number"
+        },
+        "model": {
+          "default": "opencode-go/deepseek-v4.1-flash",
+          "title": "Model",
+          "type": "string"
+        },
+        "persistent_session": {
+          "default": true,
+          "title": "Persistent Session",
+          "type": "boolean"
+        },
+        "probe_via_http": {
+          "default": true,
+          "title": "Probe Via Http",
+          "type": "boolean"
+        },
+        "session_title": {
+          "default": "JARVIS LIVE",
+          "title": "Session Title",
+          "type": "string"
+        },
+        "streaming": {
+          "default": false,
+          "title": "Streaming",
+          "type": "boolean"
+        },
+        "timeout_seconds": {
+          "default": 120,
+          "maximum": 600,
+          "minimum": 10,
+          "title": "Timeout Seconds",
+          "type": "integer"
+        },
+        "transport": {
+          "default": "cli",
+          "enum": [
+            "cli",
+            "http"
+          ],
+          "title": "Transport",
+          "type": "string"
+        }
+      },
+      "title": "OpenCodeSettings",
+      "type": "object"
+    },
+    "OpenRouterSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "api_key_env": {
+          "default": "OPENROUTER_API_KEY",
+          "title": "Api Key Env",
+          "type": "string"
+        },
+        "base_url": {
+          "default": "https://openrouter.ai/api/v1",
+          "title": "Base Url",
+          "type": "string"
+        },
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "model": {
+          "default": "google/gemini-2.5-flash",
+          "title": "Model",
+          "type": "string"
+        },
+        "timeout_seconds": {
+          "default": 120,
+          "maximum": 600,
+          "minimum": 10,
+          "title": "Timeout Seconds",
+          "type": "integer"
+        }
+      },
+      "title": "OpenRouterSettings",
+      "type": "object"
+    },
+    "PrivacyConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "action_timeout_seconds": {
+          "default": 60,
+          "maximum": 600,
+          "minimum": 5,
+          "title": "Action Timeout Seconds",
+          "type": "integer"
+        },
+        "allow_desktop_actions": {
+          "default": false,
+          "title": "Allow Desktop Actions",
+          "type": "boolean"
+        },
+        "auto_purge": {
+          "default": false,
+          "title": "Auto Purge",
+          "type": "boolean"
+        },
+        "cloud_images": {
+          "default": false,
+          "title": "Cloud Images",
+          "type": "boolean"
+        },
+        "local_wake_detection": {
+          "default": true,
+          "title": "Local Wake Detection",
+          "type": "boolean"
+        },
+        "log_user_text": {
+          "default": true,
+          "title": "Log User Text",
+          "type": "boolean"
+        },
+        "max_stored_frames": {
+          "default": 500,
+          "maximum": 100000,
+          "minimum": 10,
+          "title": "Max Stored Frames",
+          "type": "integer"
+        },
+        "require_action_approval": {
+          "default": true,
+          "title": "Require Action Approval",
+          "type": "boolean"
+        },
+        "retention_days": {
+          "default": 2,
+          "maximum": 365,
+          "minimum": 1,
+          "title": "Retention Days",
+          "type": "integer"
+        },
+        "save_audio": {
+          "default": false,
+          "title": "Save Audio",
+          "type": "boolean"
+        }
+      },
+      "title": "PrivacyConfig",
+      "type": "object"
+    },
+    "ServerConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "host": {
+          "default": "127.0.0.1",
+          "enum": [
+            "127.0.0.1",
+            "localhost",
+            "::1"
+          ],
+          "title": "Host",
+          "type": "string"
+        },
+        "open_browser": {
+          "default": false,
+          "title": "Open Browser",
+          "type": "boolean"
+        },
+        "port": {
+          "default": 8765,
+          "maximum": 65535,
+          "minimum": 1024,
+          "title": "Port",
+          "type": "integer"
+        }
+      },
+      "title": "ServerConfig",
+      "type": "object"
+    },
+    "VisionConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "all_monitors": {
+          "default": true,
+          "title": "All Monitors",
+          "type": "boolean"
+        },
+        "capture_backend": {
+          "default": "auto",
+          "enum": [
+            "auto",
+            "wgc",
+            "dxgi"
+          ],
+          "title": "Capture Backend",
+          "type": "string"
+        },
+        "change_detection": {
+          "default": true,
+          "title": "Change Detection",
+          "type": "boolean"
+        },
+        "change_threshold": {
+          "default": 0.012,
+          "maximum": 1.0,
+          "minimum": 0.0005,
+          "title": "Change Threshold",
+          "type": "number"
+        },
+        "continuous": {
+          "default": true,
+          "title": "Continuous",
+          "type": "boolean"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "fps": {
+          "default": 3.0,
+          "maximum": 60.0,
+          "minimum": 0.25,
+          "title": "Fps",
+          "type": "number"
+        },
+        "frame_max_width": {
+          "default": 1600,
+          "maximum": 3840,
+          "minimum": 640,
+          "title": "Frame Max Width",
+          "type": "integer"
+        },
+        "keyframe_interval_seconds": {
+          "default": 15.0,
+          "maximum": 600.0,
+          "minimum": 1.0,
+          "title": "Keyframe Interval Seconds",
+          "type": "number"
+        },
+        "monitor_ids": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Monitor Ids",
+          "type": "array"
+        },
+        "ocr": {
+          "default": true,
+          "title": "Ocr",
+          "type": "boolean"
+        },
+        "ocr_max_width": {
+          "default": 1600,
+          "maximum": 3840,
+          "minimum": 640,
+          "title": "Ocr Max Width",
+          "type": "integer"
+        },
+        "ocr_min_interval_seconds": {
+          "default": 6.0,
+          "maximum": 120.0,
+          "minimum": 1.0,
+          "title": "Ocr Min Interval Seconds",
+          "type": "number"
+        },
+        "ocr_on_change": {
+          "default": true,
+          "title": "Ocr On Change",
+          "type": "boolean"
+        },
+        "skip_own_dashboard_ocr": {
+          "default": true,
+          "title": "Skip Own Dashboard Ocr",
+          "type": "boolean"
+        },
+        "store_frames": {
+          "default": true,
+          "title": "Store Frames",
+          "type": "boolean"
+        },
+        "vlm_analysis": {
+          "default": "on_demand_and_events",
+          "enum": [
+            "off",
+            "on_demand",
+            "on_demand_and_events"
+          ],
+          "title": "Vlm Analysis",
+          "type": "string"
+        },
+        "vlm_cooldown_seconds": {
+          "default": 20.0,
+          "maximum": 600.0,
+          "minimum": 2.0,
+          "title": "Vlm Cooldown Seconds",
+          "type": "number"
+        },
+        "vlm_event_analysis": {
+          "default": false,
+          "title": "Vlm Event Analysis",
+          "type": "boolean"
+        },
+        "vlm_max_width": {
+          "default": 1400,
+          "maximum": 2560,
+          "minimum": 640,
+          "title": "Vlm Max Width",
+          "type": "integer"
+        },
+        "vlm_provider": {
+          "default": "auto",
+          "enum": [
+            "auto",
+            "local",
+            "opencode"
+          ],
+          "title": "Vlm Provider",
+          "type": "string"
+        }
+      },
+      "title": "VisionConfig",
+      "type": "object"
+    },
+    "VoiceConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "activation": {
+          "const": "wake_word",
+          "default": "wake_word",
+          "title": "Activation",
+          "type": "string"
+        },
+        "announce_wake": {
+          "default": false,
+          "title": "Announce Wake",
+          "type": "boolean"
+        },
+        "ask_on_wake": {
+          "default": true,
+          "title": "Ask On Wake",
+          "type": "boolean"
+        },
+        "barge_in": {
+          "default": true,
+          "title": "Barge In",
+          "type": "boolean"
+        },
+        "barge_in_min_speech_ms": {
+          "default": 280,
+          "maximum": 1000,
+          "minimum": 100,
+          "title": "Barge In Min Speech Ms",
+          "type": "integer"
+        },
+        "barge_in_start_guard_ms": {
+          "default": 120,
+          "maximum": 1000,
+          "minimum": 0,
+          "title": "Barge In Start Guard Ms",
+          "type": "integer"
+        },
+        "barge_in_threshold": {
+          "default": 0.62,
+          "maximum": 0.95,
+          "minimum": 0.3,
+          "title": "Barge In Threshold",
+          "type": "number"
+        },
+        "echo_correlation_threshold": {
+          "default": 0.55,
+          "maximum": 0.99,
+          "minimum": 0.1,
+          "title": "Echo Correlation Threshold",
+          "type": "number"
+        },
+        "echo_energy_ratio": {
+          "default": 1.8,
+          "maximum": 10.0,
+          "minimum": 1.0,
+          "title": "Echo Energy Ratio",
+          "type": "number"
+        },
+        "echo_guard": {
+          "default": true,
+          "title": "Echo Guard",
+          "type": "boolean"
+        },
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "exact_keyword_engine": {
+          "default": "vosk",
+          "enum": [
+            "vosk",
+            "whisper",
+            "auto"
+          ],
+          "title": "Exact Keyword Engine",
+          "type": "string"
+        },
+        "exact_keyword_fallback": {
+          "default": true,
+          "title": "Exact Keyword Fallback",
+          "type": "boolean"
+        },
+        "follow_up_seconds": {
+          "default": 8.0,
+          "maximum": 60.0,
+          "minimum": 0.0,
+          "title": "Follow Up Seconds",
+          "type": "number"
+        },
+        "input_device": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Input Device"
+        },
+        "instant_listen": {
+          "default": true,
+          "title": "Instant Listen",
+          "type": "boolean"
+        },
+        "max_utterance_seconds": {
+          "default": 45.0,
+          "maximum": 120.0,
+          "minimum": 5.0,
+          "title": "Max Utterance Seconds",
+          "type": "number"
+        },
+        "min_speech_ms": {
+          "default": 220,
+          "maximum": 1000,
+          "minimum": 80,
+          "title": "Min Speech Ms",
+          "type": "integer"
+        },
+        "openwakeword_enabled": {
+          "default": false,
+          "title": "Openwakeword Enabled",
+          "type": "boolean"
+        },
+        "output_device": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Output Device"
+        },
+        "pre_roll_ms": {
+          "default": 400,
+          "maximum": 1000,
+          "minimum": 100,
+          "title": "Pre Roll Ms",
+          "type": "integer"
+        },
+        "save_audio": {
+          "default": false,
+          "title": "Save Audio",
+          "type": "boolean"
+        },
+        "silence_ms": {
+          "default": 650,
+          "maximum": 2000,
+          "minimum": 500,
+          "title": "Silence Ms",
+          "type": "integer"
+        },
+        "speak_full_responses": {
+          "default": false,
+          "title": "Speak Full Responses",
+          "type": "boolean"
+        },
+        "stt": {
+          "const": "faster-whisper",
+          "default": "faster-whisper",
+          "title": "Stt",
+          "type": "string"
+        },
+        "stt_compute_type": {
+          "default": "int8",
+          "title": "Stt Compute Type",
+          "type": "string"
+        },
+        "stt_cpu_threads": {
+          "default": 4,
+          "maximum": 16,
+          "minimum": 1,
+          "title": "Stt Cpu Threads",
+          "type": "integer"
+        },
+        "stt_device": {
+          "default": "cpu",
+          "enum": [
+            "cpu",
+            "cuda",
+            "auto"
+          ],
+          "title": "Stt Device",
+          "type": "string"
+        },
+        "stt_hotwords": {
+          "default": "JARVIS, abre, cierra, qué hora es, analiza la pantalla, lee la pantalla",
+          "title": "Stt Hotwords",
+          "type": "string"
+        },
+        "stt_model": {
+          "default": "small",
+          "title": "Stt Model",
+          "type": "string"
+        },
+        "tts": {
+          "const": "piper",
+          "default": "piper",
+          "title": "Tts",
+          "type": "string"
+        },
+        "tts_effects": {
+          "default": true,
+          "title": "Tts Effects",
+          "type": "boolean"
+        },
+        "tts_voice": {
+          "default": "es_ES-davefx-medium",
+          "title": "Tts Voice",
+          "type": "string"
+        },
+        "tts_volume": {
+          "default": 0.9,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Tts Volume",
+          "type": "number"
+        },
+        "vad": {
+          "default": "silero",
+          "enum": [
+            "silero",
+            "energy"
+          ],
+          "title": "Vad",
+          "type": "string"
+        },
+        "vad_threshold": {
+          "default": 0.5,
+          "maximum": 0.9,
+          "minimum": 0.2,
+          "title": "Vad Threshold",
+          "type": "number"
+        },
+        "vosk_model": {
+          "default": "vosk-model-small-es-0.42",
+          "title": "Vosk Model",
+          "type": "string"
+        },
+        "wake_min_rms": {
+          "default": 0.006,
+          "maximum": 0.2,
+          "minimum": 0.0005,
+          "title": "Wake Min Rms",
+          "type": "number"
+        },
+        "wake_models": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Wake Models",
+          "type": "array"
+        },
+        "wake_prompt": {
+          "default": "¿Qué necesita, señor?",
+          "title": "Wake Prompt",
+          "type": "string"
+        },
+        "wake_threshold": {
+          "default": 0.55,
+          "maximum": 0.99,
+          "minimum": 0.05,
+          "title": "Wake Threshold",
+          "type": "number"
+        },
+        "wake_word_engine": {
+          "const": "openwakeword",
+          "default": "openwakeword",
+          "title": "Wake Word Engine",
+          "type": "string"
+        }
+      },
+      "title": "VoiceConfig",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "$Schema"
+    },
+    "automation": {
+      "$ref": "#/$defs/AutomationConfig"
+    },
+    "brain": {
+      "$ref": "#/$defs/BrainConfig"
+    },
+    "capture": {
+      "$ref": "#/$defs/CaptureConfig"
+    },
+    "dashboard": {
+      "$ref": "#/$defs/DashboardConfig"
+    },
+    "integration": {
+      "$ref": "#/$defs/IntegrationConfig"
+    },
+    "intelligence": {
+      "$ref": "#/$defs/IntelligenceConfig"
+    },
+    "language": {
+      "default": "es",
+      "title": "Language",
+      "type": "string"
+    },
+    "logging": {
+      "$ref": "#/$defs/LoggingConfig"
+    },
+    "maintenance": {
+      "$ref": "#/$defs/MaintenanceConfig"
+    },
+    "memory": {
+      "$ref": "#/$defs/MemoryConfig"
+    },
+    "name": {
+      "default": "JARVIS",
+      "title": "Name",
+      "type": "string"
+    },
+    "privacy": {
+      "$ref": "#/$defs/PrivacyConfig"
+    },
+    "server": {
+      "$ref": "#/$defs/ServerConfig"
+    },
+    "vision": {
+      "$ref": "#/$defs/VisionConfig"
+    },
+    "voice": {
+      "$ref": "#/$defs/VoiceConfig"
+    },
+    "wake_word": {
+      "default": "JARVIS",
+      "title": "Wake Word",
+      "type": "string"
+    }
+  },
+  "title": "JarvisConfig",
+  "type": "object"
+}

@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="jarvis-token" content="__JARVIS_TOKEN__">
+  <meta name="jarvis-refresh" content="__JARVIS_REFRESH_MS__">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23020a12' stroke='%234de2ff' stroke-width='1.5'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%234de2ff' stroke-opacity='.35'/%3E%3Ctext x='16' y='21' font-family='Segoe UI,sans-serif' font-size='14' fill='%23a3f4ff' text-anchor='middle'%3EJ%3C/text%3E%3C/svg%3E">
+  <title>J.A.R.V.I.S. · HUD</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="booting">
+  <canvas id="particles" aria-hidden="true"></canvas>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-scan" aria-hidden="true"></div>
+
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-ring"><span class="brand-core">J</span></div>
+        <div class="brand-copy">
+          <h1>J.A.R.V.I.S.</h1>
+          <p>Just A Rather Very Intelligent System</p>
+        </div>
+      </div>
+      <div class="top-meta">
+        <div class="meta-block"><span class="meta-label">FECHA</span><strong id="top-date">—</strong></div>
+        <div class="meta-block"><span class="meta-label">HORA</span><strong id="top-clock">--:--:--</strong></div>
+        <div class="status-pill" id="system-pill"><span class="dot"></span><span id="system-state">EN LÍNEA</span></div>
+        <button class="icon-button" id="stop-all" title="Detener JARVIS" aria-label="Detener JARVIS">
+          <svg viewBox="0 0 24 24"><path d="M12 3v8m0 0a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm-7 6v2a7 7 0 0 0 14 0v-2"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <aside class="sidebar">
+      <nav class="nav" aria-label="Secciones">
+        <button class="nav-item active" data-target="home">
+          <svg viewBox="0 0 24 24"><path d="m3 11 9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+          <span>Inicio</span>
+        </button>
+        <button class="nav-item" data-target="voice">
+          <svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Zm-7 9a7 7 0 0 0 14 0M12 19v3"/></svg>
+          <span>Asistente de Voz</span>
+        </button>
+        <button class="nav-item" data-target="vision">
+          <svg viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/></svg>
+          <span>Visión</span>
+        </button>
+        <button class="nav-item" data-target="autonomy">
+          <svg viewBox="0 0 24 24"><path d="M12 3v4m0 10v4M5 12H1m22 0h-4M7 7l-3-3m16 0-3 3M7 17l-3 3m16 0-3-3"/><circle cx="12" cy="12" r="4"/></svg>
+          <span>Autonomía</span>
+        </button>
+        <button class="nav-item" data-target="system">
+          <svg viewBox="0 0 24 24"><path d="M4 4h16v12H4zM2 20h20M8 8h3m2 0h3m-8 4h8"/></svg>
+          <span>Sistema</span>
+        </button>
+        <button class="nav-item" data-target="privacy">
+          <svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.4 8.3 8 9 4.6-.7 8-4 8-9V6l-8-3Zm-3 9 2 2 4-5"/></svg>
+          <span>Privacidad</span>
+        </button>
+        <button class="nav-item" id="nav-stop">
+          <svg viewBox="0 0 24 24"><path d="M12 3v8m-7 2a7 7 0 0 0 14 0M9 21h6"/></svg>
+          <span>Detener</span>
+        </button>
+      </nav>
+      <div class="sidebar-foot">
+        <span class="side-line"></span>
+        <p>Siempre a su servicio</p>
+      </div>
+    </aside>
+
+    <main class="main">
+      <section class="hero" id="home">
+        <div class="reactor-stage">
+          <div class="reactor" id="reactor" aria-hidden="true">
+            <div class="reactor-glow"></div>
+            <div class="ring ring-outer"></div>
+            <div class="ring ring-mid"></div>
+            <div class="ring ring-inner"></div>
+            <div class="ring ring-dash"></div>
+            <div class="reactor-ticks"></div>
+            <div class="reactor-core">
+              <div class="core-scan"></div>
+            </div>
+            <span class="orbit-dot dot-a"></span>
+            <span class="orbit-dot dot-b"></span>
+            <span class="orbit-dot dot-c"></span>
+          </div>
+        </div>
+        <div class="hero-copy">
+          <span class="eyebrow">ESTADO OPERATIVO</span>
+          <h2 id="hero-title">SISTEMAS EN ESPERA</h2>
+          <p id="hero-sub">Diga «JARVIS» para comenzar.</p>
+        </div>
+
+        <div class="voice-dock" id="voice-dock">
+          <button class="mic-orb" id="mic-orb" title="Silenciar o activar micrófono" aria-label="Micrófono">
+            <span class="mic-orb-core">
+              <svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Zm-7 9a7 7 0 0 0 14 0M12 19v3M8 22h8"/></svg>
+            </span>
+            <span class="mic-pulse"></span>
+          </button>
+          <div class="voice-copy">
+            <span class="voice-state-label" id="voice-state-label">EN ESPERA</span>
+            <p id="last-instruction">Diga «JARVIS» o pulse el micrófono para hablar.</p>
+          </div>
+          <canvas id="waveform" aria-hidden="true"></canvas>
+          <button class="btn ghost compact" id="manual-listen">Escuchar ahora</button>
+        </div>
+      </section>
+
+      <div class="hud-grid">
+        <section class="panel vision-panel" id="vision">
+          <div class="panel-head">
+            <div><span class="eyebrow">PERCEPCIÓN</span><h3>Visión del escritorio</h3></div>
+            <div class="panel-tools">
+              <select id="monitor-select" aria-label="Monitor"></select>
+              <span class="chip" id="vision-badge">Sin censura</span>
+            </div>
+          </div>
+          <div class="preview-frame" id="preview-frame">
+            <img id="preview" alt="Vista del escritorio">
+            <div class="preview-empty" id="preview-empty">La captura está pausada o aún no hay fotogramas.</div>
+            <div class="preview-scan" aria-hidden="true"></div>
+            <div class="preview-corners" aria-hidden="true"></div>
+          </div>
+          <div class="panel-foot">
+            <span id="frame-meta">Sin fotograma</span>
+            <span id="frame-time">—</span>
+          </div>
+          <div class="button-row">
+            <button class="btn primary" id="toggle-observation">Pausar observación</button>
+            <button class="btn" id="analyze-screen">Analizar pantalla</button>
+          </div>
+          <div class="vision-settings">
+            <label class="switch-row">
+              <span><strong>Proveedor de visión</strong><small>Auto, local o nube OpenCode.</small></span>
+              <select id="vision-provider">
+                <option value="auto">Auto</option>
+                <option value="local">Local</option>
+                <option value="opencode">OpenCode</option>
+              </select>
+            </label>
+            <div class="vision-actions">
+              <button class="btn compact" id="vision-load">Cargar local</button>
+              <button class="btn compact" id="vision-unload">Descargar local</button>
+            </div>
+            <div class="privacy-note" id="vision-note">Cargando estado de visión…</div>
+          </div>
+        </section>
+
+        <section class="panel system-panel" id="system">
+          <div class="panel-head">
+            <div><span class="eyebrow">DIAGNÓSTICO</span><h3>Estado del sistema</h3></div>
+            <span class="chip subtle" id="uptime">—</span>
+          </div>
+          <div class="bars">
+            <div class="bar-row"><span>CPU</span><div class="bar"><b id="cpu-bar"></b></div><strong id="cpu-val">—</strong></div>
+            <div class="bar-row"><span>RAM</span><div class="bar"><b id="ram-bar"></b></div><strong id="ram-val">—</strong></div>
+            <div class="bar-row"><span>VRAM</span><div class="bar"><b id="gpu-bar"></b></div><strong id="gpu-val">—</strong></div>
+          </div>
+          <div class="data-grid">
+            <div><span>GPU</span><strong id="gpu-name">—</strong></div>
+            <div><span>Temperatura</span><strong id="gpu-temp">—</strong></div>
+            <div><span>Proceso JARVIS</span><strong id="proc-ram">—</strong></div>
+            <div><span>Memoria local</span><strong id="data-size">—</strong></div>
+          </div>
+          <div class="system-lines">
+            <div><span>Observación</span><strong id="obs-state">—</strong><small id="obs-detail">—</small></div>
+            <div><span>Modelo</span><strong id="model-name">—</strong><small id="model-provider">—</small></div>
+            <div><span>VLM local</span><strong id="vlm-name">—</strong><small id="vlm-state">—</small></div>
+            <div><span>Mantenimiento</span><strong id="maintenance-state">AUTO</strong><small id="maintenance-detail">—</small></div>
+          </div>
+          <div class="button-row">
+            <button class="btn compact" id="cleanup-now">Liberar memoria</button>
+          </div>
+          <div class="model-picker">
+            <label for="chat-model-select">Modelo de chat</label>
+            <select id="chat-model-select" aria-label="Modelo de chat"></select>
+            <button class="btn compact" id="apply-chat-model">Aplicar</button>
+            <small id="chat-model-note">Free por defecto; se mide al aplicar.</small>
+          </div>
+          <div class="provider-box">
+            <label for="api-key">Añadir API de IA</label>
+            <div class="provider-row">
+              <input id="api-key" type="password" placeholder="Pega cualquier API key" autocomplete="off">
+              <button class="btn compact" id="api-detect">Detectar</button>
+            </div>
+            <input id="api-label" type="text" placeholder="Nombre (ej. Gemini)" aria-label="Nombre del proveedor">
+            <input id="api-base" type="text" placeholder="URL base (https://.../v1)" aria-label="URL base">
+            <input id="api-model" type="text" placeholder="Modelo (ej. gemini-2.5-flash)" aria-label="Modelo">
+            <input id="api-protocol" type="hidden" value="openai">
+            <div class="button-row">
+              <button class="btn compact primary" id="api-save">Guardar y usar</button>
+              <button class="btn compact" id="api-clear">Limpiar</button>
+            </div>
+            <small id="api-note">Pega la key y pulsa Detectar: reconoce Gemini, OpenAI, OpenRouter, Groq, xAI, NVIDIA, Anthropic, HuggingFace y APIs compatibles.</small>
+            <div class="provider-list" id="provider-list"></div>
+          </div>
+        </section>
+
+        <section class="panel voice-panel" id="voice">
+          <div class="panel-head">
+            <div><span class="eyebrow">COMUNICACIÓN</span><h3>Asistente de voz</h3></div>
+            <div class="wake-meter"><span>WAKE</span><div class="meter"><b id="wake-bar"></b></div><strong id="wake-score">—</strong></div>
+          </div>
+          <div class="voice-status-grid">
+            <div><span>Estado</span><strong id="voice-state">—</strong><small id="mic-meta">—</small></div>
+            <div><span>STT</span><strong id="stt-meta">—</strong><small>Whisper local</small></div>
+            <div><span>Salida</span><strong id="output-meta">—</strong><small>Piper TTS</small></div>
+          </div>
+          <div class="voice-response" id="last-response">
+            <span>Última respuesta completa</span>
+            <p id="last-response-text">Sin respuesta todavía.</p>
+          </div>
+          <div class="button-row">
+            <button class="btn primary" id="enable-voice" hidden>Activar voz</button>
+            <button class="btn" id="test-voice">Probar voz</button>
+            <button class="btn" id="toggle-mute">Silenciar micrófono</button>
+            <button class="btn danger" id="stop-all-2">Detener JARVIS</button>
+          </div>
+          <div class="voice-note" id="voice-note">La activación por palabra es local. No se guarda audio.</div>
+        </section>
+
+        <section class="panel actions-panel" id="actions">
+          <div class="panel-head">
+            <div><span class="eyebrow">SEGURIDAD</span><h3>Acciones pendientes</h3></div>
+            <span class="chip warn" id="action-count">0</span>
+          </div>
+          <div class="actions-list" id="actions-list"><p class="muted">No hay acciones esperando aprobación, señor.</p></div>
+        </section>
+
+        <section class="panel autonomy-panel" id="autonomy">
+          <div class="panel-head">
+            <div><span class="eyebrow">AUTONOMÍA</span><h3>Misiones, agentes y aprobaciones</h3></div>
+            <div class="panel-tools">
+              <span class="chip" id="mission-count">0 misiones</span>
+              <span class="chip warn" id="approval-count">0 aprobaciones</span>
+            </div>
+          </div>
+          <div class="autonomy-stats">
+            <div><span>Agentes</span><strong id="agent-count">—</strong></div>
+            <div><span>Hechos</span><strong id="fact-count">—</strong></div>
+            <div><span>Herramientas</span><strong id="tool-count">—</strong></div>
+            <div><span>VRAM</span><strong id="vram-state">—</strong></div>
+          </div>
+          <form class="mission-form" id="mission-form">
+            <label for="mission-goal">Nueva misión persistente</label>
+            <input id="mission-goal" type="text" maxlength="400" placeholder="Investiga, organiza o revisa algo…" autocomplete="off">
+            <button class="btn primary compact" type="submit">Crear y ejecutar</button>
+          </form>
+          <div class="autonomy-columns">
+            <div>
+              <h4>Misiones</h4>
+              <div class="mission-list" id="mission-list"><p class="muted">Sin misiones todavía, señor.</p></div>
+            </div>
+            <div>
+              <h4>Aprobaciones</h4>
+              <div class="approval-list" id="approval-list"><p class="muted">Nada pendiente.</p></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel events-panel" id="events">
+          <div class="panel-head">
+            <div><span class="eyebrow">MEMORIA DE SESIÓN</span><h3>Registro de eventos</h3></div>
+            <span class="chip subtle" id="event-count">0</span>
+          </div>
+          <ul class="event-list" id="event-list"></ul>
+        </section>
+
+        <section class="panel privacy-panel" id="privacy">
+          <div class="panel-head">
+            <div><span class="eyebrow">PROTOCOLO</span><h3>Privacidad y control</h3></div>
+            <span class="chip ok" id="privacy-badge">Local</span>
+          </div>
+          <div class="toggles">
+            <label class="switch-row">
+              <span><strong>Imágenes en la nube</strong><small>VLM de OpenCode solo con autorización explícita.</small></span>
+              <input type="checkbox" id="toggle-cloud">
+            </label>
+            <label class="switch-row">
+              <span><strong>Acciones de escritorio</strong><small>Ratón, teclado y apps.</small></span>
+              <input type="checkbox" id="toggle-actions">
+            </label>
+            <label class="switch-row">
+              <span><strong>Control de ratón</strong><small>Permite mover el cursor en tiempo real; se detiene si agarras el ratón.</small></span>
+              <input type="checkbox" id="toggle-mouse">
+            </label>
+            <label class="switch-row">
+              <span><strong>Retención</strong><small>Días de memoria visual y OCR.</small></span>
+              <input type="number" id="retention-days" min="1" max="365" value="2">
+            </label>
+          </div>
+          <div class="privacy-note" id="privacy-note">Sin censura visual: JARVIS puede ver y analizar toda la pantalla. El audio no se guarda.</div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <span>J.A.R.V.I.S. · <span id="db-size">—</span> de memoria local</span>
+      <span id="connection-state">Conectando…</span>
+    </footer>
+  </div>
+
+  <div class="voice-focus" id="voice-focus" aria-hidden="true">
+    <div class="vf-veil"></div>
+    <div class="vf-orbit vf-orbit-a"></div>
+    <div class="vf-orbit vf-orbit-b"></div>
+    <div class="vf-side left">
+      <span>ESTADO</span><strong id="vf-state">HABLANDO</strong>
+      <span>STT</span><strong id="vf-stt">LOCAL</strong>
+      <span>TTS</span><strong id="vf-tts">PIPER</strong>
+    </div>
+    <div class="vf-side right">
+      <span>CANAL</span><strong>SEGURO</strong>
+      <span>MODO</span><strong>J.A.R.V.I.S.</strong>
+      <span>SEÑAL</span><strong id="vf-signal">—</strong>
+    </div>
+    <div class="vf-center">
+      <div class="reactor vf-reactor" aria-hidden="true">
+        <div class="reactor-glow"></div>
+        <div class="vf-halo"></div>
+        <div class="ring ring-outer"></div>
+        <div class="ring ring-mid"></div>
+        <div class="ring ring-inner"></div>
+        <div class="ring ring-dash"></div>
+        <div class="reactor-ticks"></div>
+        <div class="reactor-core">
+          <div class="core-scan"></div>
+        </div>
+      </div>
+      <div class="vf-copy">
+        <span class="eyebrow">A SU SERVICIO, SEÑOR</span>
+        <h2 id="focus-title">HABLANDO</h2>
+        <canvas id="focus-waveform" aria-hidden="true"></canvas>
+        <button class="vf-stop" id="voice-focus-stop" type="button">Detener voz</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="boot-screen" id="boot-screen" aria-hidden="true">
+    <div class="boot-logo">J</div>
+    <div class="boot-title">J.A.R.V.I.S.</div>
+    <div class="boot-bar"><span></span></div>
+    <div class="boot-copy">INICIALIZANDO SISTEMAS</div>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

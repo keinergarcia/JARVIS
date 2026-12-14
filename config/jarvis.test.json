@@ -1,0 +1,131 @@
+{
+  "$schema": "./config.schema.json",
+  "name": "JARVIS",
+  "wake_word": "JARVIS",
+  "language": "es",
+  "voice": {
+    "enabled": false,
+    "activation": "wake_word",
+    "wake_word_engine": "openwakeword",
+    "wake_models": [
+      "hey_jarvis_v0.1.onnx"
+    ],
+    "wake_threshold": 0.55,
+    "exact_keyword_fallback": true,
+    "vad": "silero",
+    "stt": "faster-whisper",
+    "stt_model": "small",
+    "stt_device": "cpu",
+    "stt_compute_type": "int8",
+    "tts": "piper",
+    "tts_voice": "es_ES-davefx-medium",
+    "tts_volume": 0.9,
+    "input_device": null,
+    "output_device": null,
+    "follow_up_seconds": 8.0,
+    "silence_ms": 800,
+    "max_utterance_seconds": 15.0,
+    "barge_in": true,
+    "save_audio": false,
+    "announce_wake": false
+  },
+  "vision": {
+    "enabled": true,
+    "continuous": false,
+    "all_monitors": true,
+    "capture_backend": "auto",
+    "fps": 3.0,
+    "change_detection": true,
+    "change_threshold": 0.012,
+    "keyframe_interval_seconds": 15.0,
+    "ocr": true,
+    "ocr_max_width": 2560,
+    "ocr_on_change": true,
+    "store_frames": true,
+    "frame_max_width": 1600,
+    "vlm_analysis": "on_demand_and_events",
+    "vlm_provider": "auto",
+    "vlm_event_analysis": false,
+    "vlm_cooldown_seconds": 20.0,
+    "vlm_max_width": 1400,
+    "monitor_ids": []
+  },
+  "privacy": {
+    "local_wake_detection": true,
+    "save_audio": false,
+    "cloud_images": false,
+    "retention_days": 2,
+    "max_stored_frames": 500,
+    "allow_desktop_actions": false,
+    "require_action_approval": true,
+    "action_timeout_seconds": 60,
+    "log_user_text": true
+  },
+  "intelligence": {
+    "provider": "opencode",
+    "max_context_chars": 6000,
+    "temperature": 0.25,
+    "opencode": {
+      "enabled": true,
+      "cli_path": "",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "agent": "",
+      "timeout_seconds": 120,
+      "persistent_session": true,
+      "allow_tools": false
+    },
+    "lmstudio": {
+      "enabled": true,
+      "base_url": "http://127.0.0.1:1234/v1",
+      "model": "qwen3.8-9b-distill-uncensored-heretic",
+      "timeout_seconds": 120,
+      "max_tokens": 2048
+    },
+    "cloud_vision": {
+      "enabled": false,
+      "provider": "opencode",
+      "model": "opencode/nemotron-3.5-super-vl-free",
+      "timeout_seconds": 180
+    },
+    "openai_compatible": {}
+  },
+  "integration": {
+    "opencode_plugin": true,
+    "mcp": true,
+    "skill": true
+  },
+  "capture": {
+    "cursor": true,
+    "dxgi_device_idx": 0,
+    "settle_ms": 120,
+    "error_backoff_seconds": 2.0
+  },
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8765,
+    "open_browser": false
+  },
+  "dashboard": {
+    "enabled": true,
+    "overlay": true,
+    "refresh_ms": 1000,
+    "preview_fps": 1.0
+  },
+  "automation": {
+    "allowed_actions": [
+      "focus_window",
+      "type_text",
+      "send_keys",
+      "click",
+      "scroll",
+      "open_app",
+      "open_url",
+      "click_text"
+    ]
+  },
+  "logging": {
+    "level": "INFO",
+    "max_bytes": 10485760,
+    "backup_count": 3
+  }
+}

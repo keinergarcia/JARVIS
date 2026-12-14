@@ -1,0 +1,18 @@
+JARVIS
+Copyright 2026 JARVIS contributors
+
+This product includes software developed by the PersonalJarvis contributors
+(https://github.com/PersonalJarvis/PersonalJarvis), licensed under the Apache
+License, Version 2.0. Portions of the torch-free Silero VAD wrapper and the
+Vosk grammar wake-word design were adapted; the modified files identify their
+source and the full attribution is in THIRD_PARTY_NOTICES.md.
+
+Silero VAD model: MIT License, Copyright (c) Silero Team.
+Vosk and the Vosk Spanish model: Apache License 2.0, Copyright Alpha Cephei.
+openWakeWord: see its upstream license and model notices.
+Piper voices and runtime: see the individual voice and runtime licenses.
+
+JARVIS is an independent project. It is not affiliated with, endorsed by, or
+sponsored by PersonalJarvis, Marvel, Disney, or any other company whose product
+or character may share a name. Third-party names are used only to identify
+integrations and dependencies.
