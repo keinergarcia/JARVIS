@@ -60,6 +60,25 @@ def list_audio_devices() -> dict[str, Any]:
         return {"devices": devices, "error": f"{type(exc).__name__}: {exc}"}
 
 
+def _hostapi_rank(device: dict[str, Any]) -> int:
+    """Prefiere DirectSound/WASAPI sobre MME cuando el nombre se repite.
+
+    MME expone nombres truncados y, en esta máquina, el endpoint MME de Sonar
+    quedaba sin ruta audible. DirectSound es el que usa Windows realmente.
+    """
+    try:
+        name = str(sd.query_hostapis(int(device["hostapi"]))["name"]).casefold()
+    except Exception:
+        return 9
+    if "directsound" in name:
+        return 0
+    if "wasapi" in name:
+        return 1
+    if "mme" in name:
+        return 2
+    return 3
+
+
 def resolve_device(value: str | int | None, kind: str) -> int | None:
     if value is None or value == "":
         return None
@@ -82,6 +101,8 @@ def resolve_device(value: str | int | None, kind: str) -> int | None:
                 candidates.append(index)
     if not candidates:
         raise ValueError(f"No se encontró dispositivo de {kind}: {value!r}")
+    if len(candidates) > 1:
+        candidates.sort(key=lambda index: (_hostapi_rank(devices[index]), index))
     return candidates[0]
 
 
@@ -173,6 +194,9 @@ class Microphone:
             audio = np.asarray(indata, dtype=np.float32).reshape(-1)
             if self.samplerate != TARGET_RATE:
                 audio = resample_poly(audio, TARGET_RATE, self.samplerate).astype(np.float32)
+            gain = float(getattr(self.config.voice, "input_gain", 1.0))
+            if gain != 1.0:
+                audio = np.clip(audio * gain, -1.0, 1.0)
             self.on_frame(np.ascontiguousarray(audio))
         except Exception as exc:
             log.debug("callback de micrófono falló: %s", exc)
@@ -200,6 +224,7 @@ class Microphone:
             "device": self.device,
             "name": self.actual_name,
             "samplerate": self.samplerate,
+            "gain": float(getattr(self.config.voice, "input_gain", 1.0)),
             "error": self.error,
         }
 

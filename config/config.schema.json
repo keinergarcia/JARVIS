@@ -937,6 +937,13 @@
           "default": null,
           "title": "Input Device"
         },
+        "input_gain": {
+          "default": 1.0,
+          "maximum": 20.0,
+          "minimum": 0.1,
+          "title": "Input Gain",
+          "type": "number"
+        },
         "instant_listen": {
           "default": true,
           "title": "Instant Listen",

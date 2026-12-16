@@ -44,6 +44,7 @@ class VoiceConfig(BaseModel):
     speak_full_responses: bool = False
     input_device: str | int | None = None
     output_device: str | int | None = None
+    input_gain: float = Field(default=1.0, ge=0.1, le=20.0)
     follow_up_seconds: float = Field(default=8.0, ge=0.0, le=60.0)
     silence_ms: int = Field(default=650, ge=500, le=2000)
     pre_roll_ms: int = Field(default=400, ge=100, le=1000)

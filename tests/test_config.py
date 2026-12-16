@@ -19,7 +19,7 @@ def test_main_config_is_valid():
     assert config.vision.fps == 5.0
     assert config.vision.vlm_provider == "opencode"
     assert config.intelligence.cloud_vision.model == VISION_MODEL
-    assert config.intelligence.opencode.persistent_session is False
+    assert config.intelligence.opencode.persistent_session is True
     assert config.intelligence.opencode.timeout_seconds == 60
     # The active config may intentionally select a different verified catalog
     # model (the user picked DeepSeek). The invariant is that it resolves to a
