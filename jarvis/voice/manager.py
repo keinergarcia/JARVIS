@@ -14,7 +14,7 @@ from ..models import VoiceStatus
 from ..util import new_id, speech_excerpt, truncate
 from ..intelligence.brain import VoiceBrain
 import numpy as np
-from .audio import AudioPlayer, Microphone, list_audio_devices
+from .audio import AudioPlayer, Microphone, available_input_devices, describe_input_device, list_audio_devices
 from .echo import EchoGuard
 from .stt import WhisperSTT
 from .trace import VoiceTurnTrace
@@ -85,6 +85,7 @@ class VoiceManager:
         self._stop = threading.Event()
         self._muted = False
         self._lock = threading.RLock()
+        self._device_lock = threading.RLock()
         self._boot_thread: threading.Thread | None = None
         self._controller_thread: threading.Thread | None = None
         self._tts_thread: threading.Thread | None = None
@@ -1092,6 +1093,7 @@ class VoiceManager:
             "wake": self.wake.status() if self.wake else {"available": False},
             "vad": self.vad.status() if self.vad else {"engine": "silero-onnx", "available": False},
             "microphone": self.mic.status(),
+            "input_device": self.config.voice.input_device,
             "audio_level": round(float(self._audio_level), 3),
             "audio_ring": {
                 "frames": len(self._audio_ring),
@@ -1151,6 +1153,79 @@ class VoiceManager:
             )
         )
         return {"ok": True, "muted": self._muted, "status": self.status()}
+
+    # ------------------------------------------------------------ microphone select
+    def input_devices(self) -> list[dict[str, Any]]:
+        """Lista los micrófonos disponibles y marca el que se está usando."""
+        return available_input_devices(self.config.voice.input_device)
+
+    def set_input_device(self, device: str | int | None) -> dict[str, Any]:
+        """Cambia el micrófono en caliente sin reiniciar JARVIS.
+
+        ``None``, ``""`` o ``"default"`` vuelven al micrófono predeterminado
+        del sistema. Si el nuevo dispositivo no se puede abrir se restaura el
+        anterior.
+        """
+        desired: str | int | None = None if device in (None, "", "default") else device
+        with self._device_lock:
+            try:
+                info = describe_input_device(desired)
+            except Exception as exc:
+                return {"ok": False, "error": f"Micrófono no disponible: {exc}"}
+            previous = self.config.voice.input_device
+            was_running = self.mic.running
+            if was_running:
+                try:
+                    self.mic.stop()
+                except Exception:
+                    pass
+            self.config.voice.input_device = desired
+            if was_running:
+                try:
+                    self.mic.start()
+                except Exception as exc:
+                    self.config.voice.input_device = previous
+                    try:
+                        self.mic.start()
+                    except Exception:
+                        pass
+                    self._last_error = f"{type(exc).__name__}: {exc}"
+                    return {"ok": False, "error": f"No se pudo abrir el micrófono: {exc}"}
+                for segmenter in (self._seg_keyword, self._seg_command, self._seg_barge):
+                    if segmenter is not None:
+                        try:
+                            segmenter.reset(reset_vad=True)
+                        except Exception:
+                            pass
+                self._reset_barge()
+                reset_wake = getattr(self.wake, "reset", None)
+                if callable(reset_wake):
+                    try:
+                        reset_wake()
+                    except Exception:
+                        pass
+                self._drain_audio()
+                if self._state not in {"speaking", "muted", "disabled", "stopped"}:
+                    self._set_state("idle")
+            self._last_error = ""
+            self.bus.publish(
+                Event(
+                    type="voice.device",
+                    summary=f"Micrófono cambiado: {info['name']}",
+                    data={
+                        "input_device": desired,
+                        "device": info,
+                        "microphone": self.mic.status(),
+                    },
+                )
+            )
+            return {
+                "ok": True,
+                "input_device": desired,
+                "device": info,
+                "microphone": self.mic.status(),
+                "devices": self.input_devices(),
+            }
 
     def speak(self, text: str, wait: bool = True) -> dict[str, Any]:
         if not self.config.voice.enabled:

@@ -13,7 +13,7 @@ from typing import Any, TYPE_CHECKING
 
 import httpx
 
-from ..config import JarvisConfig, opencode_workdir, resolve_opencode_cli
+from ..config import JarvisConfig, opencode_workdir, resolve_opencode_cli, save_config
 from ..logging_setup import get_logger
 from ..util import truncate
 
@@ -71,6 +71,42 @@ def _norm(text: str) -> str:
     text = text.lower()
     text = re.sub(r"[^a-z0-9ñü\s]", " ", text)
     return re.sub(r"\s+", " ", text).strip()
+
+
+def match_audio_input(devices: list[dict[str, Any]], target: str) -> dict[str, Any] | None:
+    """Busca un micrófono por nombre o alias (diadema, cámara, sonar…)."""
+    normalized = _norm(target)
+    if not normalized:
+        return None
+    ignored = {
+        "a", "al", "el", "la", "los", "las", "de", "del",
+        "microfono", "microfonos", "dispositivo", "entrada",
+    }
+    tokens = [token for token in normalized.split() if token not in ignored]
+    if not tokens:
+        return None
+    if any(token in {"predeterminado", "default", "sistema"} for token in tokens):
+        return next((item for item in devices if item.get("value") == "default"), None)
+    expanded: list[str] = []
+    for token in tokens:
+        if token in {"diadema", "auriculares", "headset"}:
+            expanded.append("realtek")
+        elif token in {"camara", "webcam"}:
+            expanded.append("emeet")
+        else:
+            expanded.append(token)
+    matches: list[tuple[bool, int, str, dict[str, Any]]] = []
+    for device in devices:
+        if device.get("value") == "default":
+            continue
+        name = _norm(device.get("name", ""))
+        name_tokens = set(name.split())
+        if all(token in name_tokens or token in name for token in expanded):
+            matches.append((bool(device.get("exclusive")), len(name), name, device))
+    if not matches:
+        return None
+    matches.sort(key=lambda item: (item[0], item[1], item[2]))
+    return matches[0][3]
 
 
 _APP_ALIASES = {
@@ -473,6 +509,77 @@ class VoiceBrain:
                 f"monitor {m.index}: {m.width}x{m.height}{' principal' if m.primary else ''}" for m in monitors
             )
             return BrainResponse(text=f"Tengo {len(monitors)} monitor(es), señor: {detail}.", provider="rules", intent="monitors")
+
+        voice = getattr(runtime, "voice", None) if runtime is not None else None
+        if voice is not None and "microfono" in normalized:
+            current = voice.mic.status()
+            if re.search(
+                r"\b(que microfono|cual es el microfono|microfono actual|que microfono usas|microfono usas|con que microfono|cual microfono)\b",
+                normalized,
+            ):
+                return BrainResponse(
+                    text=f"Uso el micrófono {current.get('name', 'ninguno')}, señor.",
+                    provider="rules",
+                    intent="input_device_status",
+                    data={"microphone": current},
+                )
+            change = re.search(
+                r"\b(?:cambia|cambiar|usa|usar|selecciona|seleccionar|pon|poner|elige|elegir)\b.*\bmicrofono\b(?:\s+(?:a|al|el|la|de|del))?\s+(.+)$",
+                normalized,
+            )
+            if change:
+                target = change.group(1).strip()
+                devices = voice.input_devices()
+                device = match_audio_input(devices, target)
+                if device is None:
+                    names = "; ".join(d["name"] for d in devices if d.get("value") != "default")
+                    return BrainResponse(
+                        text=f"No encontré ese micrófono, señor. Disponibles: {names}.",
+                        provider="rules",
+                        intent="input_device",
+                        error="not_found",
+                        data={"devices": devices},
+                    )
+                result = voice.set_input_device(device.get("value"))
+                if not result.get("ok"):
+                    return BrainResponse(
+                        text=f"No pude cambiar el micrófono, señor: {result.get('error', 'error desconocido')}.",
+                        provider="rules",
+                        intent="input_device",
+                        error=str(result.get("error", "")),
+                    )
+                self.config.voice.input_device = result.get("input_device")
+                try:
+                    save_config(self.config)
+                except Exception:
+                    pass
+                info = result.get("device") or {}
+                return BrainResponse(
+                    text=(
+                        f"Micrófono cambiado a "
+                        f"{info.get('name', device.get('name', 'nuevo micrófono'))}, señor."
+                    ),
+                    provider="rules",
+                    intent="input_device",
+                    data=result,
+                )
+            devices = voice.input_devices()
+            names = "; ".join(
+                d["name"]
+                + (" (actual)" if d.get("current") else "")
+                + (" (exclusivo)" if d.get("exclusive") else "")
+                for d in devices
+                if d.get("value") != "default"
+            )
+            return BrainResponse(
+                text=(
+                    f"Micrófonos disponibles, señor: {names}. "
+                    f"Uso ahora {current.get('name', 'ninguno')}."
+                ),
+                provider="rules",
+                intent="input_devices",
+                data={"devices": devices, "microphone": current},
+            )
 
         if re.search(r"\b(ventana activa|aplicacion activa|app activa|en que ventana|que ventana)\b", normalized):
             from ..perception.windows import active_window

@@ -106,6 +106,197 @@ def resolve_device(value: str | int | None, kind: str) -> int | None:
     return candidates[0]
 
 
+def _hostapi_name(device: dict[str, Any]) -> str:
+    try:
+        return str(sd.query_hostapis(int(device["hostapi"]))["name"])
+    except Exception:
+        return ""
+
+
+def describe_input_device(value: str | int | None) -> dict[str, Any]:
+    """Resuelve un micrófono y devuelve su nombre, índice y frecuencia."""
+    index = resolve_device(value, "input")
+    if index is None:
+        try:
+            default_in, _ = sd.default.device
+            index = int(default_in) if default_in is not None else None
+        except Exception:
+            index = None
+    info = sd.query_devices(index, "input")
+    if int(info["max_input_channels"]) < 1:
+        raise ValueError("El dispositivo seleccionado no tiene entrada")
+    resolved = info.get("index", index)
+    return {
+        "index": int(resolved) if resolved is not None else None,
+        "name": str(info["name"]),
+        "samplerate": float(info["default_samplerate"]),
+        "hostapi": _hostapi_name(info),
+    }
+
+
+def _same_input_name(left: str, right: str) -> bool:
+    a = left.strip().casefold()
+    b = right.strip().casefold()
+    if a == b:
+        return True
+    short, long = (a, b) if len(a) <= len(b) else (b, a)
+    if len(short) < 12:
+        return False
+    # MME trunca los nombres a 31 caracteres; se agrupan con su versión completa.
+    return long.startswith(short) and (len(short) <= 31 or long.startswith(short + " ("))
+
+
+_INPUT_SYSTEM_NAMES = (
+    "asignador de sonido",
+    "controlador primario",
+    "sound mapper",
+    "primary sound capture",
+)
+_INPUT_EXCLUDE_PARTS = (
+    "stream",
+    "chat capture",
+    "mezcla est",
+    "linea de entrada",
+    "line input",
+    "stereo input",
+)
+_INPUT_NAME_HINTS = (
+    "micrófono",
+    "microfono",
+    "microphone",
+    "mic ",
+    "headset",
+    "auricular",
+)
+
+
+def available_input_devices(current: str | int | None = None) -> list[dict[str, Any]]:
+    """Micrófonos de entrada únicos, con el mejor índice para cada nombre.
+
+    Agrupa los duplicados MME/DirectSound/WASAPI que expone PortAudio. Incluye
+    una opción ``default`` para volver al micrófono predeterminado de Windows.
+    """
+    try:
+        default_in, _ = sd.default.device
+    except Exception:
+        default_in = None
+    try:
+        raw = list(sd.query_devices())
+    except Exception:
+        return []
+    entries: list[dict[str, Any]] = []
+    for index, device in enumerate(raw):
+        try:
+            channels = int(device.get("max_input_channels", 0))
+        except Exception:
+            continue
+        if channels < 1:
+            continue
+        name = str(device.get("name", "")).strip()
+        low = name.casefold()
+        if not name or any(token in low for token in _INPUT_SYSTEM_NAMES):
+            continue
+        if any(token in low for token in _INPUT_EXCLUDE_PARTS):
+            continue
+        if not any(token in low for token in _INPUT_NAME_HINTS):
+            continue
+        entries.append(
+            {
+                "index": index,
+                "name": name,
+                "hostapi": _hostapi_name(device),
+                "channels": channels,
+                "default_samplerate": float(device.get("default_samplerate", 0) or 0),
+                "rank": _hostapi_rank(device),
+            }
+        )
+    groups: list[dict[str, Any]] = []
+    for entry in sorted(entries, key=lambda item: len(item["name"]), reverse=True):
+        group = next((g for g in groups if _same_input_name(entry["name"], g["name"])), None)
+        if group is None:
+            group = {"name": entry["name"], "entries": []}
+            groups.append(group)
+        group["entries"].append(entry)
+
+    default_index: int | None = None
+    default_name = ""
+    try:
+        if default_in is not None:
+            default_index = int(default_in)
+            default_name = str(raw[default_index].get("name", ""))
+    except Exception:
+        default_index = None
+        default_name = ""
+    current_index: int | None = None
+    if current not in (None, "", "default"):
+        try:
+            current_index = resolve_device(current, "input")
+        except Exception:
+            current_index = None
+
+    result: list[dict[str, Any]] = [
+        {
+            "name": "Predeterminado del sistema",
+            "value": "default",
+            "index": default_index,
+            "hostapi": "Windows",
+            "channels": 1,
+            "default_samplerate": 0.0,
+            "default": True,
+            "current": current in (None, "", "default"),
+            "exclusive": False,
+            "warning": "Usa el micrófono predeterminado de Windows.",
+        }
+    ]
+    grouped: list[dict[str, Any]] = []
+    for group in groups:
+        items = group["entries"]
+        preferred = sorted(items, key=lambda item: (item["rank"], item["index"]))[0]
+        apis = sorted({item["hostapi"] for item in items if item["hostapi"]})
+        indices = {item["index"] for item in items}
+        names = {item["name"].strip().casefold() for item in items}
+        exclusive = bool(apis) and all("wdm-ks" in api.casefold() for api in apis)
+        is_default = bool(
+            (default_index is not None and default_index in indices)
+            or (default_name and default_name.strip().casefold() in names)
+        )
+        is_current = bool(
+            (current_index is not None and current_index in indices)
+            or (
+                current not in (None, "", "default")
+                and str(current).strip().casefold() in names
+            )
+        )
+        grouped.append(
+            {
+                "name": group["name"],
+                "value": group["name"],
+                "index": preferred["index"],
+                "hostapi": preferred["hostapi"],
+                "channels": preferred["channels"],
+                "default_samplerate": preferred["default_samplerate"],
+                "default": is_default,
+                "current": is_current,
+                "exclusive": exclusive,
+                "warning": (
+                    "Solo WDM-KS: puede ser exclusivo y bloquear otras aplicaciones."
+                    if exclusive
+                    else ""
+                ),
+            }
+        )
+    grouped.sort(
+        key=lambda item: (
+            not item["current"],
+            not item["default"],
+            item["exclusive"],
+            item["name"].casefold(),
+        )
+    )
+    result.extend(grouped)
+    return result
+
+
 def write_wav_pcm(pcm: np.ndarray, sample_rate: int, path: str) -> None:
     data = np.clip(pcm, -1.0, 1.0)
     int16 = (data * 32767.0).astype(np.int16)

@@ -58,6 +58,10 @@ class ListenRequest(BaseModel):
     timeout: float = Field(default=20.0, ge=3.0, le=60.0)
 
 
+class InputDeviceRequest(BaseModel):
+    device: str | int | None = None
+
+
 class ModelSelectRequest(BaseModel):
     model: str = Field(min_length=3, max_length=200)
 
@@ -559,6 +563,44 @@ def create_app(config: JarvisConfig | None = None) -> FastAPI:
     @app.get("/api/voice/status")
     async def api_voice_status() -> dict[str, Any]:
         return runtime().voice_status()
+
+    @app.get("/api/voice/input-devices")
+    async def api_voice_input_devices() -> dict[str, Any]:
+        runtime_ = runtime()
+        if runtime_.voice is not None:
+            devices = await asyncio.to_thread(runtime_.voice.input_devices)
+            return {
+                "ok": True,
+                "current": runtime_.voice.config.voice.input_device,
+                "microphone": runtime_.voice.mic.status(),
+                "devices": devices,
+            }
+        from ..voice.audio import available_input_devices
+
+        devices = await asyncio.to_thread(available_input_devices, cfg.voice.input_device)
+        return {
+            "ok": True,
+            "current": cfg.voice.input_device,
+            "microphone": None,
+            "devices": devices,
+        }
+
+    @app.post("/api/voice/input-device")
+    async def api_voice_input_device(body: InputDeviceRequest) -> dict[str, Any]:
+        runtime_ = runtime()
+        if runtime_.voice is None:
+            raise HTTPException(status_code=503, detail="Voz no inicializada")
+        result = await asyncio.to_thread(runtime_.voice.set_input_device, body.device)
+        if not result.get("ok"):
+            raise HTTPException(
+                status_code=400,
+                detail=result.get("error", "No se pudo cambiar el micrófono"),
+            )
+        cfg.voice.input_device = result.get("input_device")
+        runtime_.voice.config = cfg
+        runtime_.config = cfg
+        save_config(cfg)
+        return result
 
     @app.post("/api/voice/mute")
     async def api_voice_mute(body: MuteRequest) -> dict[str, Any]:

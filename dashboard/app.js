@@ -153,6 +153,17 @@
     $("mic-meta").textContent = mic.name ? `${mic.name} · ${mic.samplerate || "?"} Hz` : (voice.error || "Sin micrófono");
     $("stt-meta").textContent = stt.model || "—";
     $("output-meta").textContent = output.name || tts.voice || "—";
+    const micSelect = $("mic-select");
+    if (micSelect && micSelect.options.length && mic.name && voice.input_device && document.activeElement !== micSelect) {
+      const match = Array.from(micSelect.options).find((option) => {
+        const value = option.value || "";
+        return value === mic.name || mic.name.startsWith(value) || value.startsWith(mic.name);
+      });
+      if (match && micSelect.value !== match.value) {
+        micSelect.value = match.value;
+        micSelect.dataset.current = match.value;
+      }
+    }
     $("last-instruction").textContent = voice.last_instruction || "Diga «JARVIS» o pulse el micrófono para hablar.";
     $("last-response-text").textContent = voice.last_response || "Sin respuesta todavía.";
 
@@ -702,6 +713,70 @@
     }
   }
 
+  async function loadInputDevices() {
+    const select = $("mic-select");
+    if (!select) return;
+    try {
+      const data = await api("/api/voice/input-devices");
+      const devices = data.devices || [];
+      const currentName = (data.microphone && data.microphone.name) || "";
+      const previous = select.dataset.current || select.value;
+      select.textContent = "";
+      let selected = "";
+      let matchedCurrent = "";
+      devices.forEach((device) => {
+        const option = document.createElement("option");
+        option.value = device.value || device.name || "";
+        const tags = [];
+        if (device.current) tags.push("actual");
+        if (device.exclusive) tags.push("exclusivo");
+        option.textContent = `${device.name}${tags.length ? ` · ${tags.join(" · ")}` : ""}`;
+        option.title = device.warning || device.hostapi || "";
+        if (device.current) selected = option.value;
+        if (
+          currentName
+          && (device.name === currentName || currentName.startsWith(device.name) || device.name.startsWith(currentName))
+        ) {
+          matchedCurrent = option.value;
+        }
+        select.appendChild(option);
+      });
+      if (!selected) selected = matchedCurrent || previous;
+      if (!selected && devices.length) selected = devices[0].value || devices[0].name || "";
+      select.value = selected;
+      select.dataset.current = selected;
+      select.disabled = !devices.length;
+      const active = devices.find((device) => (device.value || device.name) === selected);
+      select.title = (active && active.warning) || "";
+    } catch (_) {
+      select.disabled = true;
+    }
+  }
+
+  async function selectInputDevice(event) {
+    const select = event.target;
+    const value = select.value;
+    const previous = select.dataset.current || "";
+    select.disabled = true;
+    try {
+      const result = await api("/api/voice/input-device", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ device: value }),
+      });
+      if (!result.ok) throw new Error(result.error || "No se pudo cambiar el micrófono");
+      toast(`Micrófono: ${(result.device && result.device.name) || value}`);
+      select.dataset.current = value;
+      await loadInputDevices();
+      await refreshStatus(true);
+    } catch (error) {
+      select.value = previous || value;
+      toast(error.message, true);
+    } finally {
+      select.disabled = false;
+    }
+  }
+
   async function enableVoice() {
     const button = $("enable-voice");
     button.disabled = true;
@@ -1130,6 +1205,8 @@
   function bind() {
     $("toggle-observation").addEventListener("click", () => setObservation(!!state.status?.observation?.active));
     $("toggle-mute").addEventListener("click", toggleMute);
+    $("mic-select").addEventListener("change", selectInputDevice);
+    $("mic-select").addEventListener("focus", () => { loadInputDevices(); });
     $("enable-voice").addEventListener("click", enableVoice);
     $("mic-orb").addEventListener("click", toggleMute);
     $("manual-listen").addEventListener("click", manualListen);
@@ -1313,7 +1390,7 @@
     });
     connectWebSocket();
     await refreshState();
-    await Promise.all([refreshStatus(), refreshActions(), loadModels(), refreshProviders(), refreshAutonomy(), refreshResidency(), refreshMouse()]);
+    await Promise.all([refreshStatus(), refreshActions(), loadModels(), refreshProviders(), refreshAutonomy(), refreshResidency(), refreshMouse(), loadInputDevices()]);
     setInterval(() => {
       if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
         refreshStatus();
