@@ -423,7 +423,13 @@ class Microphone:
 class AudioPlayer:
     def __init__(self, config: JarvisConfig) -> None:
         self.config = config
-        self.device = resolve_device(config.voice.output_device, "output")
+        try:
+            self.device = resolve_device(config.voice.output_device, "output")
+        except Exception as exc:
+            # Si la salida configurada (p. ej. Sonar) no está disponible, se
+            # usa la predeterminada en lugar de impedir el arranque de la voz.
+            log.warning("salida configurada no disponible (%s); uso la predeterminada", exc)
+            self.device = None
         self._lock = threading.Lock()
         self._stream: sd.OutputStream | None = None
         self.echo_guard: Any = None
