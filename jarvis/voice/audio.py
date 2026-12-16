@@ -423,16 +423,35 @@ class Microphone:
 class AudioPlayer:
     def __init__(self, config: JarvisConfig) -> None:
         self.config = config
-        try:
-            self.device = resolve_device(config.voice.output_device, "output")
-        except Exception as exc:
-            # Si la salida configurada (p. ej. Sonar) no está disponible, se
-            # usa la predeterminada en lugar de impedir el arranque de la voz.
-            log.warning("salida configurada no disponible (%s); uso la predeterminada", exc)
-            self.device = None
+        self.device = self._resolve_output()
         self._lock = threading.Lock()
         self._stream: sd.OutputStream | None = None
         self.echo_guard: Any = None
+
+    def _resolve_output(self) -> int | None:
+        """Resuelve la salida en cada reproducción.
+
+        Si el dispositivo configurado coincide con la salida predeterminada de
+        Windows se usa ese mismo endpoint (igual que el resto de aplicaciones);
+        si no, se busca por nombre. Así Sonar puede abrirse o cerrarse sin
+        dejar índices de dispositivo obsoletos.
+        """
+        configured = self.config.voice.output_device
+        if configured in (None, ""):
+            return None
+        target = str(configured).strip().casefold()
+        try:
+            default_out = sd.default.device[1]
+            info = sd.query_devices(default_out, "output")
+            if target in str(info["name"]).casefold():
+                return int(default_out)
+        except Exception:
+            pass
+        try:
+            return resolve_device(configured, "output")
+        except Exception as exc:
+            log.warning("salida configurada no disponible (%s); uso la predeterminada", exc)
+            return None
 
     def play_pcm(
         self,
@@ -450,29 +469,61 @@ class AudioPlayer:
         if volume != 1.0:
             pcm = pcm * float(volume)
         pcm = np.clip(pcm, -1.0, 1.0)
-        rate = sample_rate
+        device = self._resolve_output()
+        self.device = device
+        attempts: list[tuple[int, np.ndarray]] = [(sample_rate, pcm)]
         try:
-            sd.check_output_settings(
-                device=self.device, channels=1, dtype="float32", samplerate=sample_rate
-            )
+            info = sd.query_devices(device, "output")
+            target = int(float(info["default_samplerate"]))
+            if target != sample_rate:
+                attempts.append(
+                    (target, resample_poly(pcm, target, sample_rate).astype(np.float32))
+                )
         except Exception:
-            try:
-                info = sd.query_devices(self.device, "output")
-                target = int(float(info["default_samplerate"]))
-                pcm = resample_poly(pcm, target, sample_rate).astype(np.float32)
-                rate = target
-            except Exception as exc:
-                log.warning("salida de audio no válida: %s", exc)
-                return False
+            pass
+        selected: tuple[int, int, np.ndarray] | None = None
+        for candidate_rate, candidate_pcm in attempts:
+            for channels in (2, 1):  # estéreo primero: compatible con Realtek 8ch
+                try:
+                    sd.check_output_settings(
+                        device=device,
+                        channels=channels,
+                        dtype="float32",
+                        samplerate=candidate_rate,
+                    )
+                    selected = (candidate_rate, channels, candidate_pcm)
+                    break
+                except Exception:
+                    continue
+            if selected is not None:
+                break
+        if selected is None:
+            log.warning("salida de audio no válida para el dispositivo %s", device)
+            return False
+        rate, channels, pcm = selected
         chunk = 1024
         try:
-            stream = sd.OutputStream(
-                device=self.device,
-                samplerate=rate,
-                channels=1,
-                dtype="float32",
-                blocksize=chunk,
-            )
+            try:
+                stream = sd.OutputStream(
+                    device=device,
+                    samplerate=rate,
+                    channels=channels,
+                    dtype="float32",
+                    blocksize=chunk,
+                )
+            except Exception:
+                if device is None:
+                    raise
+                # El endpoint configurado falló al abrir: usar el predeterminado.
+                device = None
+                self.device = None
+                stream = sd.OutputStream(
+                    device=None,
+                    samplerate=rate,
+                    channels=channels,
+                    dtype="float32",
+                    blocksize=chunk,
+                )
             with self._lock:
                 self._stream = stream
             try:
@@ -484,7 +535,11 @@ class AudioPlayer:
                         block = pcm[offset : offset + chunk]
                         if self.echo_guard is not None:
                             self.echo_guard.add_reference(block, rate)
-                        stream.write(block)
+                        if channels == 2:
+                            out = np.column_stack((block, block))
+                        else:
+                            out = block
+                        stream.write(out)
                         if first_block:
                             first_block = False
                             if on_first_audio is not None:
@@ -519,12 +574,14 @@ class AudioPlayer:
 
     def status(self) -> dict[str, Any]:
         name = ""
+        device = self._resolve_output()
+        self.device = device
         try:
-            info = sd.query_devices(self.device, "output")
+            info = sd.query_devices(device, "output")
             name = str(info["name"])
         except Exception:
             pass
-        return {"device": self.device, "name": name}
+        return {"device": device, "name": name}
 
     def play_wav_bytes(
         self,

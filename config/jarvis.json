@@ -29,7 +29,7 @@
     "tts_effects": true,
     "speak_full_responses": false,
     "input_device": "Micrófono (Realtek(R) Audio)",
-    "output_device": "SteelSeries Sonar - Media (SteelSeries Sonar Virtual Audio Device)",
+    "output_device": "Altavoces (Realtek(R) Audio)",
     "follow_up_seconds": 8.0,
     "silence_ms": 600,
     "pre_roll_ms": 500,
