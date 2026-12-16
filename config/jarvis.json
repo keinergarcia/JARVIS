@@ -97,8 +97,12 @@
       "timeout_seconds": 60,
       "persistent_session": true,
       "allow_tools": false,
-      "transport": "cli",
-      "streaming": false,
+      "transport": "http",
+      "streaming": true,
+      "http_base_url": "",
+      "http_timeout_seconds": 10.0,
+      "http_event_timeout_seconds": 90.0,
+      "session_title": "JARVIS LIVE",
       "probe_via_http": true
     },
     "lmstudio": {

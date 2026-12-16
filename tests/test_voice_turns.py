@@ -868,3 +868,57 @@ def test_empty_stt_keeps_listening_instead_of_going_idle():
         assert harness.manager._listen_deadline > time.time() + 3
     finally:
         harness.close()
+
+
+def test_streaming_tts_speaks_sentences_incrementally():
+    harness = _ManagerHarness(state="idle")
+    try:
+        fake = FakeTTS()
+        harness.manager.tts = fake
+        with harness.manager._lock:
+            harness.manager._generation += 1
+            generation = harness.manager._generation
+        tts_queue = harness.manager._start_stream_tts(
+            barge_in=False, generation=generation, trace=None
+        )
+        assert tts_queue is not None
+        tts_queue.put("Primera frase.")
+        tts_queue.put("Segunda frase.")
+        tts_queue.put(None)
+        assert harness.manager._tts_done.wait(3.0)
+        assert fake.spoken == ["Primera frase.", "Segunda frase."]
+    finally:
+        harness.close()
+
+
+def test_process_text_worker_streams_tts_from_deltas():
+    class StreamingBrain:
+        def respond(self, text, runtime, cancel_event=None, history_since=None, on_delta=None):
+            if on_delta is not None:
+                on_delta("Hola, señor. ")
+                on_delta("Esto es una prueba en streaming.")
+            return BrainResponse(
+                text="Hola, señor. Esto es una prueba en streaming.",
+                provider="fake",
+                model="fake",
+                streaming=True,
+                first_token_ms=1,
+            )
+
+        def status(self):
+            return {"provider": "fake"}
+
+    harness = _ManagerHarness(state="processing")
+    try:
+        fake = FakeTTS()
+        harness.manager.brain = StreamingBrain()
+        harness.manager.tts = fake
+        with harness.manager._lock:
+            harness.manager._generation += 1
+            generation = harness.manager._generation
+        harness.manager._process_text_worker("hola", "stt", generation)
+        assert harness.manager._tts_done.wait(3.0)
+        assert fake.spoken == ["Hola, señor.", "Esto es una prueba en streaming."]
+        assert harness.manager._last_response.startswith("Hola, señor.")
+    finally:
+        harness.close()

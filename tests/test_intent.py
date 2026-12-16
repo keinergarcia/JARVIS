@@ -160,7 +160,7 @@ def test_new_session_history_and_prompt_are_clean():
 
     captured = {}
 
-    def fake_opencode(system, user, cancel_event=None):
+    def fake_opencode(system, user, cancel_event=None, on_delta=None):
         captured["system"] = system
         return BrainResponse(text="ok", provider="opencode", model="fake")
 

@@ -25,7 +25,7 @@ import os
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterable, Iterator
+from typing import Any, Callable, Iterable, Iterator
 
 import httpx
 
@@ -41,8 +41,6 @@ DEFAULT_EVENT_TYPES = (
     "session.execution.succeeded",
     "session.execution.failed",
     "session.execution.interrupted",
-    "session.idle",
-    "session.error",
 )
 
 
@@ -447,6 +445,7 @@ class OpenCodeHTTPClient:
         assistant_message_id: str = "",
         types: Iterable[str] | None = None,
         stop_event: Any | None = None,
+        on_open: Callable[[], None] | None = None,
     ) -> Iterator[OpenCodeStreamEvent]:
         params: dict[str, Any] = {"types": list(types or DEFAULT_EVENT_TYPES)}
         headers = self._headers()
@@ -464,6 +463,11 @@ class OpenCodeHTTPClient:
                     status=response.status_code,
                     body=body,
                 )
+            if on_open is not None:
+                try:
+                    on_open()
+                except Exception:
+                    pass
             for payload in parse_sse_lines(response.iter_lines()):
                 if stop_event is not None and getattr(stop_event, "is_set", lambda: False)():
                     return

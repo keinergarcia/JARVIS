@@ -816,16 +816,85 @@ class VoiceManager:
         if not self._is_current(generation):
             return
         trace = trace or self._trace
+        stream_queue: queue.Queue[str | None] | None = None
+        stream_state = {
+            "buffer": "",
+            "chars": 0,
+            "sentences": 0,
+            "max_chars": 1400 if _wants_detail(text) else 420,
+            "max_sentences": 8 if _wants_detail(text) else 3,
+            "full": bool(self.config.voice.speak_full_responses),
+        }
+
+        def _flush_stream_sentence(sentence: str) -> None:
+            nonlocal stream_queue
+            sentence = (sentence or "").strip()
+            if not sentence:
+                return
+            if stream_queue is None:
+                started_queue = self._start_stream_tts(
+                    barge_in=source != "manual",
+                    generation=generation,
+                    trace=trace,
+                )
+                if started_queue is None:
+                    return
+                stream_queue = started_queue
+            if not stream_state["full"]:
+                if stream_state["sentences"] >= stream_state["max_sentences"]:
+                    return
+                remaining = stream_state["max_chars"] - stream_state["chars"]
+                if remaining <= 0:
+                    return
+                if len(sentence) > remaining:
+                    cut = sentence[:remaining]
+                    sentence = cut.rsplit(" ", 1)[0] or cut
+            stream_queue.put(sentence)
+            stream_state["chars"] += len(sentence)
+            stream_state["sentences"] += 1
+
+        def _on_delta(delta: str) -> None:
+            stream_state["buffer"] += delta or ""
+            while True:
+                buffer = stream_state["buffer"]
+                match = re.search(r"(?<=[.!?…])\s+|\n+", buffer)
+                if match is None:
+                    break
+                sentence = buffer[: match.start()].strip()
+                stream_state["buffer"] = buffer[match.end():]
+                if sentence:
+                    _flush_stream_sentence(sentence)
+                if (
+                    not stream_state["full"]
+                    and stream_state["sentences"] >= stream_state["max_sentences"]
+                ):
+                    stream_state["buffer"] = ""
+                    break
+
         try:
             response = self.brain.respond(
                 text,
                 self.runtime,
                 cancel_event=cancel_event,
                 history_since=self._history_since,
+                on_delta=_on_delta,
             )
         except TypeError:
-            response = self.brain.respond(text, self.runtime)
+            if stream_queue is not None:
+                stream_queue.put(None)
+                return
+            try:
+                response = self.brain.respond(
+                    text,
+                    self.runtime,
+                    cancel_event=cancel_event,
+                    history_since=self._history_since,
+                )
+            except TypeError:
+                response = self.brain.respond(text, self.runtime)
         if not self._is_current(generation):
+            if stream_queue is not None:
+                stream_queue.put(None)
             return
         if trace is not None:
             trace.mark_llm(
@@ -905,15 +974,27 @@ class VoiceManager:
             except Exception:
                 pass
         if response.action == "stop":
+            if stream_queue is not None:
+                stream_queue.put(None)
             self._stop_speaking(cancel_generation=True)
             if trace is not None:
                 self._publish_trace(trace, "stop")
             self._set_state("idle")
             return
         if not response.text:
+            if stream_queue is not None:
+                stream_queue.put(None)
             if trace is not None:
                 self._publish_trace(trace, "empty")
             self._set_state("idle")
+            return
+        if stream_queue is not None:
+            # El TTS ya empezó con las primeras frases mientras el modelo seguía
+            # generando. Se encola el resto y se cierra el flujo.
+            if stream_state["buffer"]:
+                _flush_stream_sentence(stream_state["buffer"])
+                stream_state["buffer"] = ""
+            stream_queue.put(None)
             return
         # Se guarda y muestra la respuesta completa. Si speak_full_responses
         # está activo, se pronuncia entera; si no, se usa un extracto breve.
@@ -1011,6 +1092,152 @@ class VoiceManager:
                         "synth_total_ms": result.get("synth_total_ms"),
                         "playback_ms": result.get("playback_ms"),
                         "tts_chars": len(text),
+                        "turn_id": trace.turn_id if trace else "",
+                        "interrupted": bool(trace.interrupted) if trace else False,
+                    },
+                )
+            )
+            if trace is not None:
+                self._publish_trace(trace, "spoken")
+        except Exception as exc:
+            self._last_error = f"{type(exc).__name__}: {exc}"
+            if trace is not None:
+                self._publish_trace(trace, "tts_error")
+            self.bus.publish(
+                Event(
+                    type="voice.error",
+                    summary=f"TTS falló: {truncate(self._last_error, 200)}",
+                    severity="warning",
+                    data={"turn_id": trace.turn_id if trace else ""},
+                )
+            )
+        finally:
+            with self._lock:
+                current = generation is None or generation == self._generation
+            if current:
+                self._tts_done.set()
+
+    def _start_stream_tts(
+        self,
+        *,
+        barge_in: bool = True,
+        generation: int | None = None,
+        trace: VoiceTurnTrace | None = None,
+    ) -> queue.Queue[str | None] | None:
+        """Arranca el TTS antes de que el modelo termine de responder."""
+        if generation is not None and not self._is_current(generation):
+            return None
+        if not self.tts.available:
+            return None
+        self._stop_speaking(cancel_generation=False, keep_barge=True)
+        self._drain_audio()
+        self._echo.reset()
+        if self._seg_barge is not None:
+            self._seg_barge.reset(reset_vad=True)
+        stop_event = threading.Event()
+        self._tts_stop = stop_event
+        self._tts_done.clear()
+        self._tts_barge_allowed = bool(self.config.voice.barge_in and barge_in)
+        self._listen_after_tts = False
+        self._tts_generation = generation
+        self._tts_started_at = time.time()
+        self._set_state("speaking")
+        tts_queue: queue.Queue[str | None] = queue.Queue()
+        self._tts_thread = threading.Thread(
+            target=self._tts_stream_worker,
+            args=(tts_queue, generation, stop_event, trace),
+            name="jarvis-tts-stream",
+            daemon=True,
+        )
+        self._tts_thread.start()
+        return tts_queue
+
+    def _tts_stream_worker(
+        self,
+        tts_queue: queue.Queue[str | None],
+        generation: int | None = None,
+        stop_event: threading.Event | None = None,
+        trace: VoiceTurnTrace | None = None,
+    ) -> None:
+        started = time.perf_counter()
+        stop_event = stop_event or threading.Event()
+        spoken: list[str] = []
+        first_synth_ms: int | None = None
+        first_audio_ms: int | None = None
+        synth_total_ms = 0
+        playback_ms = 0
+        last_error = ""
+
+        def _on_sentence(_sentence: str) -> None:
+            if generation is not None and not self._is_current(generation):
+                stop_event.set()
+
+        try:
+            while not stop_event.is_set():
+                try:
+                    item = tts_queue.get(timeout=0.1)
+                except queue.Empty:
+                    if generation is not None and not self._is_current(generation):
+                        break
+                    continue
+                if item is None:
+                    break
+                if generation is not None and not self._is_current(generation):
+                    stop_event.set()
+                    break
+                call_started = time.perf_counter()
+                result = self.tts.speak(
+                    item,
+                    player=self.player,
+                    stop_event=stop_event,
+                    on_sentence=_on_sentence,
+                )
+                if first_synth_ms is None and result.get("first_synth_ms") is not None:
+                    first_synth_ms = int(
+                        (call_started - started) * 1000 + int(result["first_synth_ms"])
+                    )
+                if first_audio_ms is None and result.get("first_audio_ms") is not None:
+                    first_audio_ms = int(
+                        (call_started - started) * 1000 + int(result["first_audio_ms"])
+                    )
+                synth_total_ms += int(result.get("synth_total_ms") or 0)
+                playback_ms += int(result.get("playback_ms") or 0)
+                if result.get("ok"):
+                    spoken.append(item)
+                else:
+                    last_error = str(result.get("error") or "no se reprodujo audio")
+                    break
+                if stop_event.is_set():
+                    break
+            result = {
+                "ok": bool(spoken),
+                "spoken": " ".join(spoken),
+                "error": "" if spoken else (last_error or "no se reprodujo audio"),
+                "latency_ms": int((time.perf_counter() - started) * 1000),
+                "first_synth_ms": first_synth_ms,
+                "first_audio_ms": first_audio_ms,
+                "synth_total_ms": synth_total_ms,
+                "playback_ms": playback_ms,
+            }
+            chars = sum(len(item) for item in spoken)
+            if trace is not None:
+                trace.mark_tts(result, chars=chars)
+            self.bus.publish(
+                Event(
+                    type="voice.spoken",
+                    summary="Respuesta de voz reproducida" if result["ok"] else "TTS falló",
+                    severity="info" if result["ok"] else "warning",
+                    data={
+                        "ok": result["ok"],
+                        "error": result["error"],
+                        "latency_ms": result["latency_ms"],
+                        "duration_ms": int((time.perf_counter() - started) * 1000),
+                        "first_synth_ms": result["first_synth_ms"],
+                        "first_audio_ms": result["first_audio_ms"],
+                        "synth_total_ms": result["synth_total_ms"],
+                        "playback_ms": result["playback_ms"],
+                        "tts_chars": chars,
+                        "streaming": True,
                         "turn_id": trace.turn_id if trace else "",
                         "interrupted": bool(trace.interrupted) if trace else False,
                     },

@@ -55,7 +55,7 @@ def test_opencode_cli_measures_first_token_without_waiting_for_communicate(monke
         lambda *args, **kwargs: _FakeProcess(),
     )
 
-    response = brain._opencode("Sistema", "Usuario")
+    response = brain._opencode_cli("Sistema", "Usuario")
     assert response.text == "Hola desde el CLI."
     assert response.provider == "opencode"
     assert response.first_token_ms >= 0

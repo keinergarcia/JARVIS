@@ -3,13 +3,14 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import queue
 import re
 import subprocess
 import threading
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, TYPE_CHECKING
+from typing import Any, Callable, TYPE_CHECKING
 
 import httpx
 
@@ -355,6 +356,23 @@ class VoiceBrain:
         self._last_error = ""
         self._pc_client: httpx.Client | None = None
         self.gateway: Any = None
+        self._http_service_url = ""
+        self._http_client: Any = None
+        self._http_stream_client: Any = None
+        self._http_session_id: str | None = None
+        self._http_model = ""
+
+    def _close_http(self) -> None:
+        for client in (self._http_client, self._http_stream_client):
+            try:
+                if client is not None:
+                    client.close()
+            except Exception:
+                pass
+        self._http_client = None
+        self._http_stream_client = None
+        self._http_service_url = ""
+        self._http_session_id = None
 
     def respond(
         self,
@@ -362,13 +380,14 @@ class VoiceBrain:
         runtime: "JarvisRuntime",
         cancel_event: threading.Event | None = None,
         history_since: float | None = None,
+        on_delta: Callable[[str], None] | None = None,
     ) -> BrainResponse:
         started = time.perf_counter()
         text = (text or "").strip()
         normalized = _norm(text)
         if not normalized:
             return BrainResponse(text="No te he entendido.", provider="rules", latency_ms=0)
-        response = self._route(text, normalized, runtime, cancel_event, history_since)
+        response = self._route(text, normalized, runtime, cancel_event, history_since, on_delta)
         response.latency_ms = int((time.perf_counter() - started) * 1000)
         # Se devuelve el texto tal cual: sin recortes ni limpieza de formato.
         # El TTS limpia el markdown por su cuenta al sintetizar la voz.
@@ -381,6 +400,7 @@ class VoiceBrain:
         runtime: "JarvisRuntime",
         cancel_event: threading.Event | None = None,
         history_since: float | None = None,
+        on_delta: Callable[[str], None] | None = None,
     ) -> BrainResponse:
         automation = getattr(runtime, "automation", None) if runtime is not None else None
         if automation is not None:
@@ -725,6 +745,8 @@ class VoiceBrain:
                 error=reason,
             )
 
+        if on_delta is not None:
+            return self._llm_response(text, runtime, cancel_event, history_since, on_delta)
         return self._llm_response(text, runtime, cancel_event, history_since)
 
     def _scroll_intent(self, delta: int, runtime: "JarvisRuntime") -> BrainResponse:
@@ -849,6 +871,7 @@ class VoiceBrain:
         runtime: "JarvisRuntime",
         cancel_event: threading.Event | None = None,
         history_since: float | None = None,
+        on_delta: Callable[[str], None] | None = None,
     ) -> BrainResponse:
         context = runtime.context_snapshot(max_chars=self.config.intelligence.max_context_chars)
         turns = self._conversation_history(runtime, limit=6, since=history_since)
@@ -932,7 +955,13 @@ class VoiceBrain:
         for name in attempts:
             try:
                 if name == "opencode":
-                    result = self._opencode(system, user, cancel_event)
+                    settings = self.config.intelligence.opencode
+                    result = self._opencode(
+                        system,
+                        user,
+                        cancel_event,
+                        on_delta=on_delta if settings.streaming else None,
+                    )
                 elif name == "lmstudio":
                     result = self._lmstudio(system, user, cancel_event)
                 else:
@@ -955,6 +984,272 @@ class VoiceBrain:
         )
 
     def _opencode(
+        self,
+        system: str,
+        user: str,
+        cancel_event: threading.Event | None = None,
+        on_delta: Callable[[str], None] | None = None,
+    ) -> BrainResponse:
+        settings = self.config.intelligence.opencode
+        if settings.transport == "http":
+            result = self._opencode_http(
+                system,
+                user,
+                cancel_event,
+                on_delta=on_delta if settings.streaming else None,
+            )
+            if result.text or bool((result.data or {}).get("emitted")):
+                return result
+            fallback = self._opencode_cli(system, user, cancel_event)
+            if fallback.text:
+                return fallback
+            return result if result.error else fallback
+        return self._opencode_cli(system, user, cancel_event)
+
+    def _opencode_http(
+        self,
+        system: str,
+        user: str,
+        cancel_event: threading.Event | None = None,
+        on_delta: Callable[[str], None] | None = None,
+    ) -> BrainResponse:
+        """Turno por el servicio HTTP/SSE local de OpenCode.
+
+        Cada turno usa una sesión nueva para no acumular contexto duplicado
+        (JARVIS ya envía historial y memoria en el prompt) y para que el primer
+        token no se degrade con conversaciones largas.
+        """
+        settings = self.config.intelligence.opencode
+        started = time.perf_counter()
+        if cancel_event is not None and cancel_event.is_set():
+            return BrainResponse(
+                provider="opencode",
+                model=settings.model,
+                error="generación cancelada por interrupción",
+                data={"transport": "http", "emitted": False},
+            )
+        try:
+            from .opencode_http import OpenCodeHTTPClient, discover_service
+        except Exception as exc:
+            return BrainResponse(
+                provider="opencode",
+                model=settings.model,
+                error=f"adaptador HTTP no disponible: {exc}",
+                data={"transport": "http", "emitted": False},
+            )
+        try:
+            service = discover_service(
+                cli_path=resolve_opencode_cli(self.config),
+                base_url=settings.http_base_url,
+                timeout=2.0,
+            )
+        except Exception as exc:
+            service = None
+            log.debug("descubrimiento HTTP falló: %s", exc)
+        if service is None:
+            return BrainResponse(
+                provider="opencode",
+                model=settings.model,
+                error="servicio HTTP de OpenCode no disponible",
+                data={"transport": "http", "emitted": False},
+            )
+        try:
+            if (
+                self._http_client is None
+                or self._http_stream_client is None
+                or self._http_service_url != service.url
+            ):
+                self._close_http()
+                self._http_client = OpenCodeHTTPClient(
+                    service.url,
+                    password=service.password,
+                    timeout=settings.http_timeout_seconds,
+                    event_timeout=settings.http_event_timeout_seconds,
+                )
+                self._http_stream_client = OpenCodeHTTPClient(
+                    service.url,
+                    password=service.password,
+                    timeout=settings.http_timeout_seconds,
+                    event_timeout=settings.http_event_timeout_seconds,
+                )
+                self._http_service_url = service.url
+            client = self._http_client
+            stream_client = self._http_stream_client
+            session = client.create_session(
+                title=settings.session_title or "JARVIS LIVE",
+                model=settings.model,
+                agent=settings.agent or "",
+            )
+            session_id = str(
+                session.get("id") or session.get("sessionID") or session.get("sessionId") or ""
+            )
+            if not session_id:
+                raise RuntimeError("OpenCode HTTP no devolvió id de sesión")
+            self._http_session_id = session_id
+            self._http_model = settings.model
+            instruction_ok = True
+            try:
+                client.set_instruction(session_id, "jarvis-persona", system)
+            except Exception as exc:
+                instruction_ok = False
+                log.warning("no se pudo fijar la instrucción de sesión HTTP: %s", exc)
+            prompt_text = user if instruction_ok else f"{system}\n\n{user}"
+
+            opened = threading.Event()
+            stop = threading.Event()
+            events: queue.Queue[Any] = queue.Queue()
+
+            def _reader() -> None:
+                try:
+                    for event in stream_client.stream_events(
+                        session_id=session_id,
+                        stop_event=stop,
+                        on_open=opened.set,
+                    ):
+                        events.put(event)
+                        if event.type in {
+                            "session.execution.succeeded",
+                            "session.execution.failed",
+                            "session.execution.interrupted",
+                        }:
+                            stop.set()
+                            break
+                except Exception as exc:
+                    events.put(exc)
+                finally:
+                    opened.set()
+
+            reader = threading.Thread(
+                target=_reader, name="jarvis-opencode-sse", daemon=True
+            )
+            reader.start()
+            opened.wait(3.0)
+            pending: list[Any] = []
+            while True:
+                try:
+                    item = events.get_nowait()
+                except queue.Empty:
+                    break
+                if isinstance(item, Exception):
+                    stop.set()
+                    return BrainResponse(
+                        provider="opencode",
+                        model=settings.model,
+                        error=f"stream HTTP: {type(item).__name__}: {item}",
+                        data={"transport": "http", "emitted": False},
+                    )
+                pending.append(item)
+            if cancel_event is not None and cancel_event.is_set():
+                stop.set()
+                return BrainResponse(
+                    provider="opencode",
+                    model=settings.model,
+                    error="generación cancelada por interrupción",
+                    data={"transport": "http", "emitted": False},
+                )
+            try:
+                client.prompt(session_id, prompt_text)
+            except Exception as exc:
+                stop.set()
+                return BrainResponse(
+                    provider="opencode",
+                    model=settings.model,
+                    error=f"prompt HTTP: {type(exc).__name__}: {exc}",
+                    data={"transport": "http", "emitted": False},
+                )
+
+            text_parts: list[str] = []
+            emitted = False
+            first_token_ms = 0
+            error = ""
+            terminal = False
+
+            def _consume(event: Any) -> bool:
+                nonlocal emitted, first_token_ms, error, terminal
+                kind = str(getattr(event, "type", "") or "")
+                if kind == "session.text.delta" and getattr(event, "delta", ""):
+                    if not text_parts:
+                        first_token_ms = int((time.perf_counter() - started) * 1000)
+                    text_parts.append(str(event.delta))
+                    emitted = True
+                    if on_delta is not None:
+                        try:
+                            on_delta(str(event.delta))
+                        except Exception as exc:
+                            log.debug("callback on_delta falló: %s", exc)
+                elif kind in {"session.execution.failed", "session.execution.interrupted"}:
+                    data = getattr(event, "data", {}) or {}
+                    error = str(
+                        data.get("error")
+                        or data.get("message")
+                        or data.get("reason")
+                        or kind
+                    )
+                if kind in {
+                    "session.execution.succeeded",
+                    "session.execution.failed",
+                    "session.execution.interrupted",
+                }:
+                    terminal = True
+                    return True
+                return False
+
+            for event in pending:
+                if _consume(event):
+                    break
+            deadline = time.time() + max(5.0, float(settings.http_event_timeout_seconds))
+            interrupted_sent = False
+            while not terminal and time.time() < deadline:
+                if cancel_event is not None and cancel_event.is_set():
+                    if not interrupted_sent:
+                        interrupted_sent = True
+                        try:
+                            client.interrupt(session_id, resume=False)
+                        except Exception as exc:
+                            log.debug("no se pudo interrumpir la sesión HTTP: %s", exc)
+                    error = "generación cancelada por interrupción"
+                    break
+                try:
+                    item = events.get(timeout=0.1)
+                except queue.Empty:
+                    if not reader.is_alive():
+                        break
+                    continue
+                if isinstance(item, Exception):
+                    error = f"stream HTTP: {type(item).__name__}: {item}"
+                    break
+                if _consume(item):
+                    break
+            stop.set()
+            text = "".join(text_parts).strip()
+            if not text and not error:
+                error = "respuesta vacía del servicio HTTP"
+            if text:
+                self._last_provider = "opencode"
+            return BrainResponse(
+                text=text,
+                provider="opencode",
+                model=settings.model,
+                first_token_ms=first_token_ms,
+                streaming=True,
+                error="" if text else error,
+                data={
+                    "transport": "http",
+                    "emitted": emitted,
+                    "session_id": session_id,
+                    "partial": bool(text and error),
+                },
+            )
+        except Exception as exc:
+            log.warning("OpenCode HTTP falló: %s", exc)
+            return BrainResponse(
+                provider="opencode",
+                model=settings.model,
+                error=f"{type(exc).__name__}: {exc}",
+                data={"transport": "http", "emitted": False},
+            )
+
+    def _opencode_cli(
         self,
         system: str,
         user: str,

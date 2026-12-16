@@ -2,12 +2,15 @@ from __future__ import annotations
 
 import base64
 import json
+from types import SimpleNamespace
 from typing import Any
 
 import httpx
 
 from jarvis.config import load_config
+from jarvis.intelligence.brain import BrainResponse, VoiceBrain
 from jarvis.intelligence.opencode_http import (
+    DEFAULT_EVENT_TYPES,
     OpenCodeHTTPClient,
     OpenCodeHTTPError,
     OpenCodeStreamEvent,
@@ -298,3 +301,86 @@ def test_probe_http_error_does_not_fall_back_to_a_new_session(monkeypatch):
     ok, _text, error = _probe_chat_model(config)
     assert ok is False
     assert "rate limit" in error
+
+
+def test_default_event_types_match_opencode_225_schema():
+    # OpenCode 2.2.5 rechaza session.idle/session.error con HTTP 400.
+    assert "session.text.delta" in DEFAULT_EVENT_TYPES
+    assert "session.execution.succeeded" in DEFAULT_EVENT_TYPES
+    assert "session.idle" not in DEFAULT_EVENT_TYPES
+    assert "session.error" not in DEFAULT_EVENT_TYPES
+
+
+def test_voice_brain_http_streams_deltas_without_cli(monkeypatch):
+    config = load_config(reload=True).model_copy(deep=True)
+    config.intelligence.opencode.transport = "http"
+    config.intelligence.opencode.streaming = True
+
+    class FakeStreamClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def create_session(self, **kwargs):
+            return {"id": "ses_test"}
+
+        def set_instruction(self, *args, **kwargs):
+            return {}
+
+        def prompt(self, *args, **kwargs):
+            return {}
+
+        def stream_events(self, *, session_id="", stop_event=None, on_open=None, **kwargs):
+            if on_open is not None:
+                on_open()
+            yield OpenCodeStreamEvent(type="session.text.delta", session_id=session_id, delta="Hola, ")
+            yield OpenCodeStreamEvent(type="session.text.delta", session_id=session_id, delta="señor.")
+            yield OpenCodeStreamEvent(type="session.execution.succeeded", session_id=session_id)
+
+        def interrupt(self, *args, **kwargs):
+            return {}
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(
+        "jarvis.intelligence.opencode_http.discover_service",
+        lambda **kwargs: SimpleNamespace(url="http://127.0.0.1:28894", password="secret"),
+    )
+    monkeypatch.setattr(
+        "jarvis.intelligence.opencode_http.OpenCodeHTTPClient",
+        FakeStreamClient,
+    )
+    monkeypatch.setattr(
+        "jarvis.intelligence.brain.VoiceBrain._opencode_cli",
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("no debe usarse el CLI")),
+    )
+
+    brain = VoiceBrain(config)
+    deltas: list[str] = []
+    response = brain._opencode_http("Sistema", "Hola", on_delta=deltas.append)
+    assert deltas == ["Hola, ", "señor."]
+    assert response.text == "Hola, señor."
+    assert response.streaming is True
+    assert response.provider == "opencode"
+    assert response.error == ""
+    assert response.data["transport"] == "http"
+
+
+def test_voice_brain_falls_back_to_cli_when_http_service_is_down(monkeypatch):
+    config = load_config(reload=True).model_copy(deep=True)
+    config.intelligence.opencode.transport = "http"
+    config.intelligence.opencode.streaming = True
+    monkeypatch.setattr(
+        "jarvis.intelligence.opencode_http.discover_service",
+        lambda **kwargs: None,
+    )
+    monkeypatch.setattr(
+        "jarvis.intelligence.brain.VoiceBrain._opencode_cli",
+        lambda *args, **kwargs: BrainResponse(
+            text="desde cli", provider="opencode", model="fake"
+        ),
+    )
+    brain = VoiceBrain(config)
+    response = brain._opencode("Sistema", "Hola")
+    assert response.text == "desde cli"
+    assert response.provider == "opencode"
