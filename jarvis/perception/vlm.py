@@ -60,6 +60,7 @@ class LocalVLM:
         # LM Studio's management API lives at the server root, not under /v1.
         self.root_url = self.base_url[:-3] if self.base_url.endswith("/v1") else self.base_url
         self._models_cache: tuple[float, list[dict[str, Any]]] | None = None
+        self._disk_models_cache: tuple[float, list[dict[str, Any]] | None] | None = None
         self._lock = threading.Lock()
         self._last_used = 0.0
 
@@ -142,7 +143,7 @@ class LocalVLM:
 
     def ensure_loaded(self, model: str) -> tuple[bool, str]:
         for item in self.models(force=True):
-            if item.get("id") == model and item.get("state") == "loaded":
+            if self._model_key(str(item.get("id") or "")) == self._model_key(model) and item.get("state") == "loaded":
                 return True, ""
         if not self.settings.auto_load:
             return False, "El VLM local no está cargado en LM Studio"
@@ -166,7 +167,7 @@ class LocalVLM:
         deadline = time.time() + 35.0
         while time.time() < deadline:
             for item in self.models(force=True):
-                if item.get("id") == model and item.get("state") == "loaded":
+                if self._model_key(str(item.get("id") or "")) == self._model_key(model) and item.get("state") == "loaded":
                     return True, ""
             time.sleep(0.5)
         return False, "LM Studio no confirmó la carga del VLM"
@@ -174,10 +175,20 @@ class LocalVLM:
     def status(self) -> dict[str, Any]:
         models = self.models()
         vision = [m for m in models if m.get("type") == "vlm"]
+        disk_models = self.disk_models()
+        installed_entry = self._installed_model_entry(disk_models)
+        loaded_vision = next(
+            (m for m in vision if self._model_key(str(m.get("id") or "")) == self._model_key(self.settings.model) and m.get("state") == "loaded"),
+            next((m for m in vision if m.get("state") == "loaded"), None),
+        )
         return {
             "server": bool(models),
             "configured_model": self.settings.model,
-            "vision_model": self.vision_model() if models else "",
+            "installed": None if disk_models is None else installed_entry is not None,
+            "installed_size_bytes": int(installed_entry.get("sizeBytes") or 0) if installed_entry else 0,
+            # Keep configured and resident models separate so an unloaded
+            # model is not still presented as active by the dashboard.
+            "vision_model": str(loaded_vision.get("id") or "") if loaded_vision else "",
             "vision_models": [
                 {
                     "id": m.get("id"),
@@ -192,7 +203,11 @@ class LocalVLM:
 
     def local_state(self) -> str:
         models = self.models(force=True)
-        info = next((item for item in models if item.get("id") == self.settings.model), None)
+        matching = [
+            item for item in models
+            if self._model_key(str(item.get("id") or "")) == self._model_key(self.settings.model)
+        ]
+        info = next((item for item in matching if item.get("state") == "loaded"), matching[0] if matching else None)
         return str(info.get("state") or "missing") if info else "missing"
 
     def _lms(self) -> str | None:
@@ -202,6 +217,181 @@ class LocalVLM:
         home = Path(os.environ.get("USERPROFILE") or str(Path.home()))
         candidate = home / ".lmstudio" / "bin" / "lms.exe"
         return str(candidate) if candidate.exists() else None
+
+    @staticmethod
+    def _model_key(model: str) -> str:
+        # LM Studio's server creates runtime ids such as model:2/model:3 for
+        # parallel instances. On disk, both point to the same modelKey.
+        return re.sub(r":\d+$", "", str(model or "")).casefold()
+
+    def _models_root(self) -> Path:
+        home = Path(os.environ.get("USERPROFILE") or str(Path.home()))
+        settings_file = home / ".lmstudio" / "settings.json"
+        downloads = ""
+        try:
+            settings = json.loads(settings_file.read_text(encoding="utf-8"))
+            if isinstance(settings, dict):
+                downloads = str(settings.get("downloadsFolder") or "")
+        except (OSError, ValueError, TypeError):
+            pass
+        root = Path(downloads).expanduser() if downloads else home / ".lmstudio" / "models"
+        if not root.is_absolute():
+            root = home / root
+        return root.resolve()
+
+    def disk_models(self, force: bool = False) -> list[dict[str, Any]] | None:
+        """List installed artifacts with LM Studio's own index, cached briefly."""
+        now = time.time()
+        with self._lock:
+            if not force and self._disk_models_cache and now - self._disk_models_cache[0] < 15:
+                return self._disk_models_cache[1]
+        executable = self._lms()
+        if not executable:
+            with self._lock:
+                self._disk_models_cache = (now, None)
+            return None
+        try:
+            completed = subprocess.run(
+                [executable, "ls", "--json"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=15,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            if completed.returncode != 0:
+                with self._lock:
+                    self._disk_models_cache = (now, None)
+                return None
+            data = json.loads(completed.stdout or "[]")
+            if not isinstance(data, list):
+                with self._lock:
+                    self._disk_models_cache = (now, None)
+                return None
+            models = [item for item in data if isinstance(item, dict)]
+        except (OSError, ValueError, subprocess.SubprocessError):
+            with self._lock:
+                self._disk_models_cache = (now, None)
+            return None
+        with self._lock:
+            self._disk_models_cache = (now, models)
+        return models
+
+    def _installed_model_entry(self, disk_models: list[dict[str, Any]] | None) -> dict[str, Any] | None:
+        if disk_models is None:
+            return None
+        configured_key = self._model_key(self.settings.model)
+        root = self._models_root()
+        for item in disk_models:
+            if self._model_key(str(item.get("modelKey") or "")) != configured_key:
+                continue
+            relative = Path(str(item.get("path") or ""))
+            if not relative.parts or relative.is_absolute():
+                continue
+            try:
+                path = (root / relative).resolve()
+                if path.is_file() and path.is_relative_to(root):
+                    return item
+            except (OSError, RuntimeError):
+                continue
+        return None
+
+    @staticmethod
+    def _lms_json(executable: str, *args: str) -> list[dict[str, Any]]:
+        completed = subprocess.run(
+            [executable, *args],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=30,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        if completed.returncode != 0:
+            output = ((completed.stdout or "") + (completed.stderr or "")).strip()
+            raise RuntimeError(output[:400] or f"lms {args[0]} falló")
+        payload = json.loads(completed.stdout or "[]")
+        if not isinstance(payload, list):
+            raise RuntimeError(f"Respuesta JSON no válida de lms {args[0]}")
+        return [item for item in payload if isinstance(item, dict)]
+
+    def remove_model(self) -> dict[str, Any]:
+        """Unload and remove only the configured VLM artifact from disk."""
+        executable = self._lms()
+        if not executable:
+            return {"ok": False, "error": "No se encontró el CLI 'lms' de LM Studio"}
+        configured_key = self._model_key(self.settings.model)
+        if not configured_key:
+            return {"ok": False, "error": "No hay un VLM configurado para eliminar"}
+        try:
+            disk_models = self._lms_json(executable, "ls", "--json")
+            matches = [
+                item for item in disk_models
+                if self._model_key(str(item.get("modelKey") or "")) == configured_key
+            ]
+            if not matches:
+                with self._lock:
+                    self._disk_models_cache = (time.time(), disk_models)
+                    self._models_cache = None
+                return {"ok": True, "model": self.settings.model, "already_removed": True, "freed_bytes": 0}
+            if len(matches) != 1:
+                return {"ok": False, "model": self.settings.model, "error": "LM Studio devolvió varias instalaciones coincidentes; no se borró nada"}
+            entry = matches[0]
+            if entry.get("type") != "llm" or entry.get("vision") is False:
+                return {"ok": False, "model": self.settings.model, "error": "El modelo configurado no está identificado como VLM; no se borró nada"}
+
+            loaded = self._lms_json(executable, "ps", "--json")
+            instances = [
+                item for item in loaded
+                if self._model_key(str(item.get("modelKey") or "")) == configured_key
+            ]
+            for instance in instances:
+                identifier = str(instance.get("identifier") or "")
+                if not identifier:
+                    return {"ok": False, "model": self.settings.model, "error": "LM Studio no informó el identificador cargado; no se borró nada"}
+                result = subprocess.run(
+                    [executable, "unload", identifier],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    timeout=90,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+                if result.returncode != 0:
+                    output = ((result.stdout or "") + (result.stderr or "")).strip()
+                    return {"ok": False, "model": self.settings.model, "error": output[:400] or f"No se pudo descargar {identifier}; no se borró el archivo"}
+            remaining = self._lms_json(executable, "ps", "--json")
+            if any(self._model_key(str(item.get("modelKey") or "")) == configured_key for item in remaining):
+                return {"ok": False, "model": self.settings.model, "error": "El VLM sigue cargado en LM Studio; no se borró el archivo"}
+
+            root = self._models_root()
+            relative = Path(str(entry.get("path") or ""))
+            if not relative.parts or relative.is_absolute():
+                return {"ok": False, "model": self.settings.model, "error": "LM Studio devolvió una ruta de modelo no válida; no se borró nada"}
+            model_file = (root / relative).resolve()
+            if not model_file.is_file() or not model_file.is_relative_to(root):
+                return {"ok": False, "model": self.settings.model, "error": "No se pudo validar la ruta real del modelo; no se borró nada"}
+            model_dir = model_file.parent
+            if model_dir == root or not model_dir.is_relative_to(root):
+                return {"ok": False, "model": self.settings.model, "error": "La carpeta del modelo está fuera del directorio seguro de LM Studio"}
+            files = list(model_dir.rglob("*"))
+            if any(path.is_symlink() for path in files):
+                return {"ok": False, "model": self.settings.model, "error": "La carpeta contiene enlaces simbólicos; no se borró nada"}
+            freed_bytes = sum(path.stat().st_size for path in files if path.is_file())
+            shutil.rmtree(model_dir)
+            if model_dir.exists():
+                return {"ok": False, "model": self.settings.model, "error": "LM Studio no confirmó la eliminación del archivo"}
+            with self._lock:
+                self._models_cache = None
+                self._disk_models_cache = None
+            return {"ok": True, "model": self.settings.model, "freed_bytes": freed_bytes}
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+            with self._lock:
+                self._models_cache = None
+                self._disk_models_cache = None
+            return {"ok": False, "model": self.settings.model, "error": f"No se pudo quitar el VLM local: {exc}"}
 
     def load_model(self, timeout: float = 240.0) -> dict[str, Any]:
         model = self.settings.model
@@ -257,9 +447,6 @@ class LocalVLM:
 
     def unload_model(self, timeout: float = 90.0) -> dict[str, Any]:
         model = self.settings.model
-        state = self.local_state()
-        if state != "loaded":
-            return {"ok": True, "model": model, "state": state, "already_unloaded": True}
         executable = self._lms()
         if not executable:
             return {
@@ -269,33 +456,50 @@ class LocalVLM:
                 "error": "No se encontró el CLI 'lms' de LM Studio",
             }
         try:
-            completed = subprocess.run(
-                [executable, "unload", model],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=timeout,
+            loaded = self._lms_json(executable, "ps", "--json")
+            instances = [
+                item for item in loaded
+                if self._model_key(str(item.get("modelKey") or item.get("identifier") or "")) == self._model_key(model)
+            ]
+            if not instances:
+                with self._lock:
+                    self._models_cache = None
+                return {"ok": True, "model": model, "state": self.local_state(), "already_unloaded": True}
+            for instance in instances:
+                identifier = str(instance.get("identifier") or "")
+                if not identifier:
+                    return {"ok": False, "model": model, "error": "LM Studio no informó el identificador cargado"}
+                completed = subprocess.run(
+                    [executable, "unload", identifier],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    timeout=timeout,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+                if completed.returncode != 0:
+                    output = ((completed.stdout or "") + (completed.stderr or "")).strip()
+                    return {"ok": False, "model": model, "error": output[:400] or f"No se pudo descargar {identifier}"}
+            remaining = self._lms_json(executable, "ps", "--json")
+            still_loaded = any(
+                self._model_key(str(item.get("modelKey") or item.get("identifier") or "")) == self._model_key(model)
+                for item in remaining
             )
-        except subprocess.TimeoutExpired:
-            return {"ok": False, "model": model, "state": state, "error": "Timeout descargando el modelo local"}
+            with self._lock:
+                self._models_cache = None
+            return {
+                "ok": not still_loaded,
+                "model": model,
+                "state": self.local_state(),
+                "error": "LM Studio todavía informa instancias cargadas" if still_loaded else "",
+            }
         except Exception as exc:
             return {
                 "ok": False,
                 "model": model,
-                "state": state,
                 "error": f"{type(exc).__name__}: {exc}",
             }
-        state = self.local_state()
-        return {
-            "ok": state != "loaded",
-            "model": model,
-            "state": state,
-            "returncode": completed.returncode,
-            "stdout": _clean_output(completed.stdout or ""),
-            "stderr": _clean_output(completed.stderr or ""),
-            "error": "" if state != "loaded" else "LM Studio no confirmó la descarga",
-        }
 
     def analyze(self, image: np.ndarray, prompt: str, *, max_width: int = 1400) -> VLMResult:
         started = time.perf_counter()
@@ -547,6 +751,16 @@ class VLMRouter:
         if result.get("ok"):
             self._last_unload = time.time()
             with self._lock:
+                self._local_unloaded = True
+        return result
+
+    def remove_local(self) -> dict[str, Any]:
+        if self.busy:
+            return {"ok": False, "error": "análisis en curso"}
+        result = self.local.remove_model()
+        if result.get("ok"):
+            with self._lock:
+                self._last_unload = time.time()
                 self._local_unloaded = True
         return result
 

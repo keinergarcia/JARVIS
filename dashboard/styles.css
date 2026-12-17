@@ -367,6 +367,7 @@ select:focus, input:focus { outline: 1px solid var(--cyan); }
 .data-grid strong, .system-lines strong { display: block; color: #e3fbff; font-family: var(--data-font); font-size: 10px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .data-grid small, .system-lines small { display: block; color: var(--muted); font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
 .system-lines { display: flex; flex-direction: column; gap: 7px; margin-top: 12px; }
+#model-name, #vlm-name, #model-provider { white-space: normal; overflow-wrap: anywhere; }
 
 .wake-meter { display: flex; align-items: center; gap: 7px; color: var(--dim); font-family: var(--data-font); font-size: 8px; }
 .wake-meter .meter { width: 54px; height: 4px; background: rgba(255,255,255,.07); overflow: hidden; }

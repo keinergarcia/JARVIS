@@ -850,6 +850,25 @@ class JarvisRuntime:
         }
 
     def status(self) -> dict[str, Any]:
+        voice_brain = getattr(self.voice, "brain", None) if self.voice is not None else None
+        voice_brain_status = voice_brain.status() if voice_brain is not None else {}
+        intelligence_provider = self.config.intelligence.provider
+        if intelligence_provider == "lmstudio":
+            selected_model = self.config.intelligence.lmstudio.model
+        elif intelligence_provider == "gemini":
+            selected_model = self.config.intelligence.gemini.model
+        elif intelligence_provider == "openrouter":
+            selected_model = self.config.intelligence.openrouter.model
+        elif intelligence_provider == "openai_compatible":
+            selected_model = str((self.config.intelligence.openai_compatible or {}).get("model") or "")
+        elif intelligence_provider == "auto":
+            selected_model = ""
+        else:
+            gateway_provider = next(
+                (item for item in self.gateway.providers if item.id == intelligence_provider),
+                None,
+            )
+            selected_model = gateway_provider.model if gateway_provider else self.config.intelligence.opencode.model
         return {
             "name": self.config.name,
             "wake_word": self.config.wake_word,
@@ -864,7 +883,10 @@ class JarvisRuntime:
             "vlm": self.vlm.status(),
             "maintenance": self.maintenance_status(),
             "intelligence": {
-                "provider": self.config.intelligence.provider,
+                "provider": intelligence_provider,
+                "model": selected_model,
+                "last_provider": voice_brain_status.get("last_provider", ""),
+                "last_model": voice_brain_status.get("last_model", ""),
                 "opencode_model": self.config.intelligence.opencode.model,
                 "lmstudio_model": self.config.intelligence.lmstudio.model,
                 "cloud_vision_model": self.config.intelligence.cloud_vision.model,

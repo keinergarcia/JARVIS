@@ -353,6 +353,7 @@ class VoiceBrain:
         self.config = config
         self._session_id: str | None = None
         self._last_provider = ""
+        self._last_model = ""
         self._last_error = ""
         self._pc_client: httpx.Client | None = None
         self.gateway: Any = None
@@ -936,6 +937,7 @@ class VoiceBrain:
             )
             if gateway_response.text:
                 self._last_provider = gateway_response.provider
+                self._last_model = gateway_response.model
                 return BrainResponse(
                     text=gateway_response.text,
                     provider=gateway_response.provider,
@@ -1226,6 +1228,7 @@ class VoiceBrain:
                 error = "respuesta vacía del servicio HTTP"
             if text:
                 self._last_provider = "opencode"
+                self._last_model = settings.model
             return BrainResponse(
                 text=text,
                 provider="opencode",
@@ -1424,6 +1427,7 @@ class VoiceBrain:
                 first_token_ms=first_token_ms,
             )
         self._last_provider = "opencode"
+        self._last_model = settings.model
         return BrainResponse(
             text=text,
             provider="opencode",
@@ -1470,6 +1474,7 @@ class VoiceBrain:
         if not text:
             return BrainResponse(provider="lmstudio", model=settings.model, error="LM Studio devolvió texto vacío")
         self._last_provider = "lmstudio"
+        self._last_model = settings.model
         return BrainResponse(text=text, provider="lmstudio", model=settings.model)
 
     def _openai_compatible(
@@ -1508,12 +1513,15 @@ class VoiceBrain:
         text = ((data.get("choices") or [{}])[0].get("message") or {}).get("content", "").strip()
         if not text:
             return BrainResponse(provider="openai_compatible", model=model, error="respuesta vacía")
+        self._last_provider = "openai_compatible"
+        self._last_model = model
         return BrainResponse(text=text, provider="openai_compatible", model=model)
 
     def status(self) -> dict[str, Any]:
         return {
             "provider": self.config.intelligence.provider,
             "last_provider": self._last_provider,
+            "last_model": self._last_model,
             "session_id": self._session_id,
             "last_error": self._last_error,
             "opencode_model": self.config.intelligence.opencode.model,

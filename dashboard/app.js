@@ -190,22 +190,37 @@
     $("obs-detail").textContent = active
       ? `${capture.backend_requested || "auto"} · ${status.capture_fps_actual || 0} fps · ${(capture.monitors || []).length} monitor(es)`
       : "La memoria visual está detenida";
-    const activeModel = intelligence.provider === "lmstudio"
-      ? intelligence.lmstudio_model
-      : intelligence.opencode_model;
-    $("model-name").textContent = activeModel || intelligence.lmstudio_model || "-";
-    $("model-provider").textContent = intelligence.provider ? `Proveedor: ${intelligence.provider}` : "—";
+    $("model-name").textContent = intelligence.last_model
+      || intelligence.model
+      || (intelligence.provider === "auto" ? "Selección automática" : "Sin modelo seleccionado");
+    const lastUsed = intelligence.last_model
+      ? `Último usado vía: ${intelligence.last_provider || "—"}`
+      : "Aún no hay una respuesta registrada";
+    $("model-provider").textContent = intelligence.provider
+      ? `Seleccionado: ${intelligence.provider} · ${lastUsed}`
+      : lastUsed;
     const visionModels = (vlm.local && vlm.local.vision_models) || [];
-    $("vlm-name").textContent = (vlm.local && vlm.local.vision_model) || "Sin VLM local";
-    $("vlm-state").textContent = visionModels.length
-      ? `${visionModels[0].state || "disponible"} · ${visionModels[0].quantization || ""}`.trim()
-      : (vlm.cloud_enabled ? "Nube autorizada" : "Solo OCR/UIA");
+    const loadedVision = visionModels.find((model) => model.state === "loaded");
+    const localInstalled = vlm.local && vlm.local.installed;
+    $("vlm-name").textContent = (vlm.local && vlm.local.vision_model)
+      || (localInstalled === false ? "VLM no instalado" : "Sin modelo cargado");
+    $("vlm-state").textContent = loadedVision
+      ? `CARGADO · ${loadedVision.quantization || ""}`.trim()
+      : localInstalled === false
+        ? "ELIMINADO DEL DISCO"
+        : (vlm.cloud_enabled ? "Descargado · nube autorizada" : "Descargado · solo OCR/UIA");
     const maintenance = status.maintenance || {};
     $("maintenance-state").textContent = maintenance.enabled ? "AUTO" : "OFF";
-    $("maintenance-detail").textContent = maintenance.last_unload
-      ? `Última liberación ${new Date(maintenance.last_unload * 1000).toLocaleTimeString("es-ES")}`
-      : `VLM inactivo ${Math.round(Number(maintenance.vlm_idle_seconds || 0))}s`;
+    const lastUnload = Number(vlm.last_unload || maintenance.last_unload || 0);
+    $("maintenance-detail").textContent = lastUnload
+      ? `Última liberación ${new Date(lastUnload * 1000).toLocaleTimeString("es-ES")}`
+      : loadedVision
+        ? `VLM inactivo ${Math.round(Number(maintenance.vlm_idle_seconds || 0))}s`
+        : "Sin modelos locales cargados";
     $("cleanup-now").disabled = false;
+    $("vision-unload").disabled = !loadedVision || Number(vlm.active_requests || 0) > 0;
+    $("vision-load").disabled = localInstalled === false || Number(vlm.active_requests || 0) > 0;
+    $("vision-remove").disabled = localInstalled === false || Number(vlm.active_requests || 0) > 0;
 
     const cpu = Number(sys.cpu_percent || 0);
     const ram = Number(sys.ram_percent || 0);
@@ -234,12 +249,14 @@
       "Sin censura visual: JARVIS puede ver y analizar toda la pantalla. El audio no se guarda. Retención configurable.";
     $("vision-badge").textContent = "SIN CENSURA";
     $("vision-badge").className = "chip subtle";
-    const localVlm = (vlm.local && vlm.local.vision_models && vlm.local.vision_models[0]) || {};
-    const localName = (vlm.local && vlm.local.vision_model) || "—";
-    const localState = localVlm.state || "no disponible";
+    const localVlm = loadedVision || {};
+    const localName = (vlm.local && vlm.local.vision_model)
+      || (localInstalled === false ? "No instalado" : "Sin modelo cargado");
+    const localState = localVlm.state || (localInstalled === false ? "no instalado" : "descargado");
     $("vision-provider").value = vlm.provider_preference || "auto";
-    $("vision-note").textContent =
-      `Local: ${localName} (${localState}) · Nube: ${vlm.cloud_model || "—"}${vlm.cloud_enabled ? "" : " · nube desactivada"}`;
+    $("vision-note").textContent = localInstalled === false
+      ? `Local: ${localName} (${localState}). Para volver a usarlo, instálelo de nuevo desde LM Studio.`
+      : `Local: ${localName} (${localState}) · Nube: ${vlm.cloud_model || "—"}${vlm.cloud_enabled ? "" : " · nube desactivada"}`;
 
     state.targetWave = Number(voice.audio_level || 0);
     if (voice.state === "idle" || voice.state === "follow_up") state.targetWave = Math.max(0.04, state.targetWave * .65);
@@ -917,7 +934,7 @@
       await refreshStatus(true);
     } finally {
       button.disabled = false;
-      button.textContent = "Cargar local";
+      button.textContent = "Cargar VLM local";
     }
   }
 
@@ -927,20 +944,39 @@
     button.textContent = "Descargando…";
     try {
       const result = await api("/api/vision/local/unload", { method: "POST" });
-      if (result.ok && result.vision?.provider === "local" && result.vision?.cloud_enabled) {
-        await api("/api/vision", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ provider: "opencode" }),
-        });
-      }
-      toast(result.ok ? "Modelo local descargado; VRAM liberada." : (result.error || "No se pudo descargar el modelo local"), !result.ok);
+      toast(result.ok ? "Modelo local descargado; VRAM liberada." : (result.error || result.unload?.error || "No se pudo descargar el modelo local"), !result.ok);
       await refreshStatus(true);
     } catch (error) {
       toast(error.message, true);
     } finally {
       button.disabled = false;
-      button.textContent = "Descargar local";
+      button.textContent = "Descargar VLM local";
+    }
+  }
+
+  async function removeLocalVision() {
+    const button = $("vision-remove");
+    const local = state.status?.vlm?.local || {};
+    const model = local.vision_model || local.configured_model || "VLM local";
+    const size = Number(local.installed_size_bytes || 0);
+    const sizeText = size ? ` Se liberarán aproximadamente ${fmtBytes(size)}.` : "";
+    if (!confirm(`¿Eliminar ${model} de LM Studio? Esto descarga sus instancias y borra los archivos del modelo de este equipo. No se puede deshacer desde JARVIS.${sizeText}`)) return;
+    button.disabled = true;
+    button.textContent = "Eliminando…";
+    try {
+      const result = await api("/api/vision/local/remove", { method: "POST" });
+      if (!result.ok) throw new Error(result.error || result.remove?.error || "No se pudo eliminar el VLM local");
+      const removedBytes = Number(result.remove?.freed_bytes || 0);
+      toast(result.remove?.already_removed
+        ? "El VLM ya no estaba instalado."
+        : `VLM eliminado del equipo${removedBytes ? ` · ${fmtBytes(removedBytes)} liberados` : ""}.`);
+      await refreshStatus(true);
+    } catch (error) {
+      toast(error.message, true);
+      await refreshStatus(true);
+    } finally {
+      button.disabled = false;
+      button.textContent = "Eliminar VLM del equipo";
     }
   }
 
@@ -1269,6 +1305,7 @@
     });
     $("vision-load").addEventListener("click", loadLocalVision);
     $("vision-unload").addEventListener("click", unloadLocalVision);
+    $("vision-remove").addEventListener("click", removeLocalVision);
     for (const button of document.querySelectorAll(".nav-item[data-target]")) {
       button.addEventListener("click", () => {
         document.querySelectorAll(".nav-item").forEach((item) => item.classList.remove("active"));

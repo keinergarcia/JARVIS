@@ -143,8 +143,7 @@
               </select>
             </label>
             <div class="vision-actions">
-              <button class="btn compact" id="vision-load">Cargar local</button>
-              <button class="btn compact" id="vision-unload">Descargar local</button>
+              <span>Administre la memoria del VLM desde «Estado del sistema».</span>
             </div>
             <div class="privacy-note" id="vision-note">Cargando estado de visión…</div>
           </div>
@@ -173,6 +172,9 @@
             <div><span>Mantenimiento</span><strong id="maintenance-state">AUTO</strong><small id="maintenance-detail">—</small></div>
           </div>
           <div class="button-row">
+            <button class="btn compact" id="vision-load">Cargar VLM local</button>
+            <button class="btn compact" id="vision-unload">Descargar VLM local</button>
+            <button class="btn compact danger" id="vision-remove">Eliminar VLM del equipo</button>
             <button class="btn compact" id="cleanup-now">Liberar memoria</button>
           </div>
           <div class="model-picker">

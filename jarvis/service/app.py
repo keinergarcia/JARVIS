@@ -1426,7 +1426,54 @@ def create_app(config: JarvisConfig | None = None) -> FastAPI:
     async def api_vision_local_unload() -> dict[str, Any]:
         runtime_ = runtime()
         result = await asyncio.to_thread(runtime_.vlm.unload_local)
+        if result.get("ok"):
+            # An explicit unload means the user wants local vision disabled,
+            # not silently reloaded by the previous `local`/`auto` preference.
+            cfg.vision.vlm_provider = "opencode"
+            save_config(cfg)
+            runtime_.bus.publish(
+                Event(
+                    type="vision.updated",
+                    summary="VLM local desactivado y descargado",
+                    data={"provider": "opencode", "unloaded": True},
+                )
+            )
         return {"ok": bool(result.get("ok")), "unload": result, "vision": runtime_.vision_status()}
+
+    @app.post("/api/vision/local/remove")
+    async def api_vision_local_remove() -> dict[str, Any]:
+        runtime_ = runtime()
+        local_model = runtime_.vlm.local.settings.model
+        if (
+            cfg.intelligence.provider in {"lmstudio", "auto"}
+            and cfg.intelligence.lmstudio.enabled
+            and runtime_.vlm.local._model_key(cfg.intelligence.lmstudio.model)
+            == runtime_.vlm.local._model_key(local_model)
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="Este VLM también está seleccionado para chat local. Cambie primero el modelo de chat.",
+            )
+        result = await asyncio.to_thread(runtime_.vlm.remove_local)
+        if not result.get("ok"):
+            return JSONResponse(
+                {"ok": False, "error": result.get("error", "No se pudo quitar el VLM local"), "remove": result},
+                status_code=409,
+            )
+        cfg.vision.vlm_provider = "opencode"
+        cfg.intelligence.lmstudio.enabled = False
+        runtime_.gateway.providers = [
+            provider for provider in runtime_.gateway.providers if provider.id != "lmstudio"
+        ]
+        save_config(cfg)
+        runtime_.bus.publish(
+            Event(
+                type="vision.updated",
+                summary="VLM local eliminado del equipo",
+                data={"provider": "opencode", "removed": True, "model": result.get("model")},
+            )
+        )
+        return {"ok": True, "remove": result, "vision": runtime_.vision_status()}
 
     @app.get("/api/privacy")
     async def api_privacy() -> dict[str, Any]:

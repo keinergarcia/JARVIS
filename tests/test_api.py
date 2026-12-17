@@ -27,6 +27,9 @@ def _test_config(tmp_path: Path):
 
 def test_api_security_and_websocket(tmp_path: Path, monkeypatch):
     config, config_path = _test_config(tmp_path)
+    config.intelligence.provider = "gemini"
+    config.intelligence.gemini.model = "gemini-dashboard-test"
+    save_config(config, config_path)
     monkeypatch.setenv("JARVIS_CONFIG", str(config_path))
     app = create_app(config)
     token = ensure_token()
@@ -35,6 +38,8 @@ def test_api_security_and_websocket(tmp_path: Path, monkeypatch):
         assert client.get("/health").status_code == 200
         assert client.get("/api/status").status_code == 401
         assert client.get("/api/status", headers=headers).status_code == 200
+        intelligence = client.get("/api/status", headers=headers).json()["intelligence"]
+        assert intelligence["model"] == "gemini-dashboard-test"
         dashboard = client.get("/dashboard")
         assert dashboard.status_code == 200
         assert token[:8] in dashboard.text
@@ -63,6 +68,8 @@ def test_api_security_and_websocket(tmp_path: Path, monkeypatch):
 
 def test_vision_provider_and_local_controls(tmp_path: Path, monkeypatch):
     config, config_path = _test_config(tmp_path)
+    config.intelligence.provider = "gemini"
+    save_config(config, config_path)
     monkeypatch.setenv("JARVIS_CONFIG", str(config_path))
     app = create_app(config)
     token = ensure_token()
@@ -94,6 +101,17 @@ def test_vision_provider_and_local_controls(tmp_path: Path, monkeypatch):
         unloaded = client.post("/api/vision/local/unload", headers=headers)
         assert unloaded.status_code == 200
         assert calls == ["load", "unload"]
+        assert unloaded.json()["vision"]["provider"] == "opencode"
+
+        def fake_remove() -> dict:
+            return {"ok": True, "model": config.intelligence.lmstudio.model, "freed_bytes": 123}
+
+        monkeypatch.setattr(runtime.vlm, "remove_local", fake_remove)
+        removed = client.post("/api/vision/local/remove", headers=headers)
+        assert removed.status_code == 200
+        assert removed.json()["remove"]["freed_bytes"] == 123
+        assert config.intelligence.lmstudio.enabled is False
+        assert all(provider.id != "lmstudio" for provider in runtime.gateway.providers)
 
 
 def test_mcp_tools_are_registered():
