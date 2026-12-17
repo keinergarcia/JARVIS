@@ -16,12 +16,12 @@ Asistente de escritorio multimodal, local-first, integrado con **OpenCode V2**. 
 - Razonamiento con **DeepSeek vía OpenCode** (probado) o LM Studio.
 - **16 herramientas MCP** + **Skill `jarvis-desktop`** + **plugin V2** cargados y probados en OpenCode.
 - Dashboard local con vista previa en vivo, estados, métricas, historial, privacidad y aprobación de acciones.
-- Acciones de escritorio con **aprobación humana obligatoria** en el dashboard.
-- **Autonomía persistente:** misiones con DAG, presupuesto, checkpoints y reanudación tras reinicio; agentes especializados con allowlist de herramientas; memoria híbrida con deduplicación; investigación con citas verificadas en código; aprobaciones por niveles; panel de autonomía en el dashboard. Detalle: [docs/AUTONOMY.md](docs/AUTONOMY.md) · estado: [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
+- Acciones de escritorio (ratón, teclado y apps) ejecutables por voz; la aprobación humana es configurable en el dashboard.
+- **Autonomía persistente:** misiones con DAG, presupuesto, checkpoints y reanudación tras reinicio; agentes especializados con allowlist de herramientas; memoria híbrida con deduplicación; investigación con citas verificadas en código; aprobaciones por niveles; panel de autonomía en el dashboard. Detalle: [docs/AUTONOMY.md](docs/AUTONOMY.md).
 - **Computer-use local:** bucle observar → decidir (VLM local) → actuar (con aprobación) → verificar (UIA/OCR/diferencia visual); sin shell ni planes de pago.
 - **Memoria con embeddings locales:** opcional en LM Studio; búsqueda híbrida FTS5 + vectores, sin nube.
 - **API keys para Gemini/OpenRouter:** panel en el dashboard, guardado local con ACL y prueba real del proveedor; sin claves en el código ni en los logs.
-- **Control de ratón en tiempo real:** trayectoria Bézier suave con `SendInput` absoluto, multi-monitor, sin saltos; se detiene si agarras el ratón y se activa desde Privacidad. Los clics siguen pidiendo aprobación. Detalle: [docs/MOUSE.md](docs/MOUSE.md).
+- **Control de ratón en tiempo real:** trayectoria Bézier suave con `SendInput` absoluto, multi-monitor, sin saltos; se detiene si agarras el ratón y se activa desde Privacidad; las acciones pueden ejecutarse al momento o pedir aprobación según la configuración. Detalle: [docs/MOUSE.md](docs/MOUSE.md).
 - **Sin restricciones de contenido** al hablar, escribir o analizar: no hay listas de temas prohibidos ni autocensura. Las barreras que quedan son de seguridad: aprobación de acciones, consentimiento para la nube y defensa ante inyección de prompts.
 - **Visión completa:** no hay redacción de ventanas ni filtros de imagen; JARVIS puede ver y analizar cualquier ventana, incluidas banca, gestores de contraseñas o incógnito.
 - **Interfaz HUD animada**: reactor central, anillos, partículas, onda de voz real, navegación lateral y paneles de diagnóstico.
@@ -171,7 +171,7 @@ OpenCode: MCP jarvis + Skill jarvis-desktop + plugin V2
 Dashboard: FastAPI + WebSocket + Edge app
 ```
 
-Lee [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/RESEARCH.md](docs/RESEARCH.md) y la [auditoría de PersonalJarvis](docs/PERSONALJARVIS_AUDIT.md).
+Lee [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) y [docs/RESEARCH.md](docs/RESEARCH.md).
 
 ## Privacidad por diseño
 
@@ -184,7 +184,7 @@ Lee [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/RESEARCH.md](docs/RESEAR
 - Sin filtros de contenido en las respuestas: JARVIS puede hablar de cualquier tema. Las barreras que quedan son de seguridad: aprobación de acciones, consentimiento para subir imágenes a la nube y defensa ante inyección de prompts.
 - Botón de parada inmediata y retención configurable.
 
-Detalles en [docs/PRIVACY_SECURITY.md](docs/PRIVACY_SECURITY.md) y en la [auditoría de censura](docs/NO_CENSORSHIP_AUDIT.md).
+Detalles en [docs/PRIVACY_SECURITY.md](docs/PRIVACY_SECURITY.md).
 
 ## Herramientas MCP
 
@@ -222,7 +222,7 @@ Referencia completa: [docs/MCP_TOOLS.md](docs/MCP_TOOLS.md).
 
 ## Pruebas
 
-Resultados reales en [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md):
+Resultados de las últimas pruebas registradas:
 
 - OCR español: `4729-GAMMA` leído correctamente en 7-12 ms.
 - Captura WGC 2560×1440, 3 fps, 277 frames en una sesión de dashboard.

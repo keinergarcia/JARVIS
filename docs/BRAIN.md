@@ -121,19 +121,6 @@ La página se sirve con el token inyectado, igual que el dashboard. Incluye:
 Se implementó con Canvas 2D y proyección 3D propia para no añadir React/Three
 al dashboard existente ni depender de CDN. Funciona sin internet.
 
-Evidencia visual (servidor de prueba aislado con la base real):
-
-```text
-docs/evidence/brain-3d-1440.png
-docs/evidence/brain-3d-1024.png
-docs/evidence/brain-3d-390.png
-docs/evidence/brain-3d-390-detail.png
-docs/evidence/brain-3d-390-filters.png
-```
-
-La captura de escritorio se tomó con 280 nodos y 340 conexiones; el detalle
-muestra fuente, fecha, confianza, versión, entidades y conexiones reales.
-
 ## Integración con JARVIS LIVE
 
 - `JarvisRuntime` crea `BrainService` si `brain.enabled`.
