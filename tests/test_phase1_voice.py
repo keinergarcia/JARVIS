@@ -112,6 +112,7 @@ def test_hybrid_wake_uses_vosk_without_whisper(tts_audio):
 def test_wake_prompt_asks_then_listens(tts_audio):
     config = load_config(reload=True).model_copy(deep=True)
     config.voice.enabled = True
+    config.voice.live.enabled = False
     config.voice.ask_on_wake = True
     # El saludo bloqueante es ahora opt-in; FASE 1 escucha al instante.
     config.voice.instant_listen = False
@@ -175,6 +176,7 @@ def test_wake_prompt_asks_then_listens(tts_audio):
 def test_wake_instant_listen_does_not_speak_a_prompt(tts_audio):
     config = load_config(reload=True).model_copy(deep=True)
     config.voice.enabled = True
+    config.voice.live.enabled = False
     config.voice.ask_on_wake = True
     config.voice.instant_listen = True
     config.vision.enabled = False
@@ -319,6 +321,7 @@ def test_real_pipeline_emits_complete_trace(tts_audio):
 def test_voice_manager_vosk_to_response_without_idle_whisper(tts_audio):
     config = load_config(reload=True).model_copy(deep=True)
     config.voice.enabled = True
+    config.voice.live.enabled = False
     config.vision.enabled = False
     config.vision.continuous = False
     runtime = JarvisRuntime(config)

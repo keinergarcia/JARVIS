@@ -71,6 +71,37 @@ Prueba de micrófono y transcripción (pide hablar; no guarda audio):
 
 La palabra exacta «JARVIS» usa **Vosk KWS** con gramática y free-decode; no requiere entrenamiento. openWakeWord está desactivado por defecto (`voice.openwakeword_enabled=false`) porque Vosk es más fiable para esta palabra y consume menos CPU. Habla claro y a 30-60 cm del micrófono. Si hay mucho ruido, ajusta `voice.wake_min_rms`. Si el micrófono es Sonar y no entrega señal, actívalo/enrútalo en SteelSeries GG o cambia `voice.input_device`.
 
+### Modo Live (conversación de voz en tiempo real)
+
+Con `voice.live.enabled=true`, tras detectar «JARVIS» localmente (Vosk) se abre una
+sesión de **audio bidireccional en streaming** contra Gemini Live API (el
+equivalente a «Live de ChatGPT» con una clave de Gemini): el micrófono se envía
+por WebSocket, el VAD de servidor detecta el fin de turno, la respuesta llega en
+fragmentos de audio PCM16 (24 kHz) que se reproducen al instante y el usuario
+puede interrumpir (barge-in) hablando por encima. La wake word sigue siendo
+local: **no se transmite audio hasta oír «JARVIS»**.
+
+```jsonc
+"voice": {
+  "live": {
+    "enabled": true,
+    "provider": "gemini",
+    "model": "gemini-3.8-live",      // también gemini-4-live, gemini-2.5-flash-native-audio-latest…
+    "voice": "Aoede",
+    "api_key_env": "GEMINI_API_KEY", // la clave se lee del secretstore (gemini_api_key) o de esta variable
+    "vad_enabled": true,             // VAD de servidor (detección automática de actividad)
+    "vad_silence_duration_ms": 550,  // fin de turno tras este silencio
+    "vad_prefix_padding_ms": 400,
+    "vad_start_sensitivity": "START_SENSITIVITY_HIGH",
+    "vad_end_sensitivity": "END_SENSITIVITY_HIGH"
+  }
+}
+```
+
+- La clave se guarda en `data/secrets.json` con `secretstore.set_secret("gemini_api_key", "...")` (o se define `GEMINI_API_KEY`); nunca va en `jarvis.json`.
+- Para volver al pipeline 100 % local (Vosk → Silero → Whisper → LLM → Piper), pon `voice.live.enabled=false` y reinicia.
+- La respuesta de audio se reproduce por `voice.output_device` (en este equipo, «Altavoces (Realtek(R) Audio)»).
+
 ## 4. Arrancar
 
 ### Sin abrir el dashboard (segundo plano)

@@ -316,6 +316,34 @@ def test_voice_commands_list_and_change_microphone(monkeypatch):
     assert "Realtek" in status.text
 
 
+_OUTPUT_DEVICES = [
+    {"name": "Altavoces (Realtek(R) Audio)", "max_input_channels": 0, "max_output_channels": 8, "hostapi": 0, "default_samplerate": 44100.0},
+    {"name": "KG271U N3 (NVIDIA High Definiti", "max_input_channels": 0, "max_output_channels": 2, "hostapi": 0, "default_samplerate": 44100.0},
+    {"name": "KG271U N3 (NVIDIA High Definition Audio)", "max_input_channels": 0, "max_output_channels": 2, "hostapi": 1, "default_samplerate": 44100.0},
+    {"name": "KG271U N3 (NVIDIA High Definition Audio)", "max_input_channels": 0, "max_output_channels": 2, "hostapi": 2, "default_samplerate": 48000.0},
+]
+
+
+def test_output_resolution_prefers_blocking_hostapi_and_accepts_truncated_mme(monkeypatch):
+    monkeypatch.setattr(audio_module, "sd", _FakeSD(_OUTPUT_DEVICES))
+    # DirectSound devuelve el control sin reproducir; MME (nombre truncado) es
+    # la primera opción para salidas, aunque el nombre configurado sea largo.
+    assert audio_module.resolve_device("KG271U N3 (NVIDIA High Definition Audio)", "output") == 1
+    assert audio_module.resolve_device("KG271U N3", "output") == 1
+    assert audio_module.resolve_device("Altavoces (Realtek(R) Audio)", "output") == 0
+    # La entrada sigue prefiriendo DirectSound.
+    monkeypatch.setattr(audio_module, "sd", _FakeSD(_DEVICES))
+    assert audio_module.resolve_device("Micrófono (Realtek(R) Audio)", "input") == 2
+
+
+def test_audio_player_resolves_configured_output_to_mme(monkeypatch):
+    monkeypatch.setattr(audio_module, "sd", _FakeSD(_OUTPUT_DEVICES))
+    config = load_config(reload=True).model_copy(deep=True)
+    config.voice.output_device = "KG271U N3 (NVIDIA High Definition Audio)"
+    player = audio_module.AudioPlayer(config)
+    assert player.device == 1
+
+
 def test_dashboard_has_microphone_selector():
     root = Path(__file__).resolve().parents[1]
     html = (root / "dashboard" / "index.html").read_text(encoding="utf-8")

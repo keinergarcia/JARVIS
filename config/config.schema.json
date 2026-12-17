@@ -369,6 +369,117 @@
       "title": "LMStudioSettings",
       "type": "object"
     },
+    "LiveConfig": {
+      "additionalProperties": false,
+      "description": "Conversación de voz en tiempo real (tipo ChatGPT Live).\n\nImplementado sobre el protocolo bidireccional de audio por WebSocket del\nproveedor (por defecto Gemini Live API). La palabra de activación y la\nprivacidad local se conservan: no se transmite audio hasta que se detecta\nla wake word.",
+      "properties": {
+        "api_key_env": {
+          "default": "GEMINI_API_KEY",
+          "title": "Api Key Env",
+          "type": "string"
+        },
+        "base_url": {
+          "default": "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent",
+          "title": "Base Url",
+          "type": "string"
+        },
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "follow_up_seconds": {
+          "default": 8.0,
+          "maximum": 60.0,
+          "minimum": 0.0,
+          "title": "Follow Up Seconds",
+          "type": "number"
+        },
+        "input_samplerate": {
+          "default": 16000,
+          "maximum": 48000,
+          "minimum": 8000,
+          "title": "Input Samplerate",
+          "type": "integer"
+        },
+        "model": {
+          "default": "gemini-3.8-live",
+          "title": "Model",
+          "type": "string"
+        },
+        "provider": {
+          "const": "gemini",
+          "default": "gemini",
+          "title": "Provider",
+          "type": "string"
+        },
+        "system_prompt": {
+          "default": "Eres JARVIS, un asistente de voz para el escritorio de Windows. Respondes en español, con frases cortas, naturales y directas. Habla como un asistente humano: sin leer formato ni listas.",
+          "title": "System Prompt",
+          "type": "string"
+        },
+        "temperature": {
+          "default": 0.7,
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "title": "Temperature",
+          "type": "number"
+        },
+        "timeout_seconds": {
+          "default": 300.0,
+          "maximum": 3600.0,
+          "minimum": 30.0,
+          "title": "Timeout Seconds",
+          "type": "number"
+        },
+        "vad_enabled": {
+          "default": true,
+          "title": "Vad Enabled",
+          "type": "boolean"
+        },
+        "vad_end_sensitivity": {
+          "default": "END_SENSITIVITY_HIGH",
+          "enum": [
+            "END_SENSITIVITY_UNSPECIFIED",
+            "END_SENSITIVITY_HIGH",
+            "END_SENSITIVITY_LOW"
+          ],
+          "title": "Vad End Sensitivity",
+          "type": "string"
+        },
+        "vad_prefix_padding_ms": {
+          "default": 400,
+          "maximum": 2000,
+          "minimum": 0,
+          "title": "Vad Prefix Padding Ms",
+          "type": "integer"
+        },
+        "vad_silence_duration_ms": {
+          "default": 550,
+          "maximum": 2000,
+          "minimum": 0,
+          "title": "Vad Silence Duration Ms",
+          "type": "integer"
+        },
+        "vad_start_sensitivity": {
+          "default": "START_SENSITIVITY_HIGH",
+          "enum": [
+            "START_SENSITIVITY_UNSPECIFIED",
+            "START_SENSITIVITY_HIGH",
+            "START_SENSITIVITY_LOW"
+          ],
+          "title": "Vad Start Sensitivity",
+          "type": "string"
+        },
+        "voice": {
+          "default": "Aoede",
+          "title": "Voice",
+          "type": "string"
+        }
+      },
+      "title": "LiveConfig",
+      "type": "object"
+    },
     "LoggingConfig": {
       "additionalProperties": false,
       "properties": {
@@ -948,6 +1059,9 @@
           "default": true,
           "title": "Instant Listen",
           "type": "boolean"
+        },
+        "live": {
+          "$ref": "#/$defs/LiveConfig"
         },
         "max_utterance_seconds": {
           "default": 45.0,

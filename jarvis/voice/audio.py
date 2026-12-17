@@ -60,16 +60,26 @@ def list_audio_devices() -> dict[str, Any]:
         return {"devices": devices, "error": f"{type(exc).__name__}: {exc}"}
 
 
-def _hostapi_rank(device: dict[str, Any]) -> int:
-    """Prefiere DirectSound/WASAPI sobre MME cuando el nombre se repite.
+def _hostapi_rank(device: dict[str, Any], kind: str = "input") -> int:
+    """Ordena host APIs según el uso.
 
-    MME expone nombres truncados y, en esta máquina, el endpoint MME de Sonar
-    quedaba sin ruta audible. DirectSound es el que usa Windows realmente.
+    Entrada: DirectSound primero (la diadema Realtek va estable por ahí).
+    Salida: MME/WASAPI primero. En esta máquina el host API DirectSound
+    devuelve el control de ``write`` al instante y cierra el stream antes de
+    reproducir; MME y WASAPI bloquean hasta que el audio suena de verdad.
     """
     try:
         name = str(sd.query_hostapis(int(device["hostapi"]))["name"]).casefold()
     except Exception:
         return 9
+    if kind == "output":
+        if "mme" in name:
+            return 0
+        if "wasapi" in name:
+            return 1
+        if "directsound" in name:
+            return 2
+        return 3
     if "directsound" in name:
         return 0
     if "wasapi" in name:
@@ -77,6 +87,20 @@ def _hostapi_rank(device: dict[str, Any]) -> int:
     if "mme" in name:
         return 2
     return 3
+
+
+def _device_name_matches(target: str, name: str) -> bool:
+    """¿El nombre del dispositivo corresponde al solicitado?
+
+    MME trunca los nombres a 31 caracteres; si el nombre configurado es más
+    largo, también vale cuando el nombre truncado es su prefijo.
+    """
+    name_low = (name or "").strip().casefold()
+    if not name_low:
+        return False
+    if target in name_low:
+        return True
+    return len(name_low) >= 12 and len(target) > len(name_low) and target.startswith(name_low)
 
 
 def resolve_device(value: str | int | None, kind: str) -> int | None:
@@ -94,7 +118,7 @@ def resolve_device(value: str | int | None, kind: str) -> int | None:
     candidates = []
     for index, device in enumerate(devices):
         name = str(device["name"])
-        if target in name.casefold():
+        if _device_name_matches(target, name):
             if kind == "input" and int(device["max_input_channels"]) > 0:
                 candidates.append(index)
             elif kind == "output" and int(device["max_output_channels"]) > 0:
@@ -102,7 +126,7 @@ def resolve_device(value: str | int | None, kind: str) -> int | None:
     if not candidates:
         raise ValueError(f"No se encontró dispositivo de {kind}: {value!r}")
     if len(candidates) > 1:
-        candidates.sort(key=lambda index: (_hostapi_rank(devices[index]), index))
+        candidates.sort(key=lambda index: (_hostapi_rank(devices[index], kind), index))
     return candidates[0]
 
 
@@ -207,7 +231,7 @@ def available_input_devices(current: str | int | None = None) -> list[dict[str, 
                 "hostapi": _hostapi_name(device),
                 "channels": channels,
                 "default_samplerate": float(device.get("default_samplerate", 0) or 0),
-                "rank": _hostapi_rank(device),
+                "rank": _hostapi_rank(device, "input"),
             }
         )
     groups: list[dict[str, Any]] = []
@@ -439,14 +463,6 @@ class AudioPlayer:
         configured = self.config.voice.output_device
         if configured in (None, ""):
             return None
-        target = str(configured).strip().casefold()
-        try:
-            default_out = sd.default.device[1]
-            info = sd.query_devices(default_out, "output")
-            if target in str(info["name"]).casefold():
-                return int(default_out)
-        except Exception:
-            pass
         try:
             return resolve_device(configured, "output")
         except Exception as exc:
@@ -613,3 +629,94 @@ class AudioPlayer:
             stop_event=stop_event,
             on_first_audio=on_first_audio,
         )
+
+
+class LiveAudioPlayer:
+    """Reproductor de audio por streaming con un único stream persistente.
+
+    Pensado para el modo Live (audio que llega por fragmentos): abre el
+    ``OutputStream`` una sola vez y escribe los bloques según llegan, sin
+    pausas artificiales entre fragmentos. ``stop()`` aborta de inmediato para
+    el barge-in.
+    """
+
+    def __init__(self, config: JarvisConfig) -> None:
+        self.config = config
+        self._stream: sd.OutputStream | None = None
+        self._rate = 0
+        self._channels = 1
+        self._lock = threading.Lock()
+        self.echo_guard: Any = None
+
+    @property
+    def open(self) -> bool:
+        return self._stream is not None
+
+    def start(self, samplerate: int = 24000) -> bool:
+        with self._lock:
+            if self._stream is not None:
+                return True
+            device = resolve_device(self.config.voice.output_device, "output")
+            target = samplerate
+            try:
+                info = sd.query_devices(device, "output")
+                target = int(float(info["default_samplerate"]))
+            except Exception:
+                pass
+            for channels in (2, 1):  # estéreo primero: compatible con Realtek 8ch
+                try:
+                    sd.check_output_settings(
+                        device=device, channels=channels, dtype="float32", samplerate=target
+                    )
+                    stream = sd.OutputStream(
+                        device=device,
+                        samplerate=target,
+                        channels=channels,
+                        dtype="float32",
+                        blocksize=1024,
+                    )
+                    stream.start()
+                    self._stream = stream
+                    self._rate = target
+                    self._channels = channels
+                    return True
+                except Exception:
+                    continue
+            return False
+
+    def write(self, pcm16: bytes, rate: int) -> None:
+        with self._lock:
+            stream = self._stream
+            target = self._rate
+            channels = self._channels
+        if stream is None or not pcm16:
+            return
+        pcm = np.frombuffer(pcm16, dtype=np.int16).astype(np.float32) / 32768.0
+        guard = self.echo_guard
+        if guard is not None:
+            try:
+                guard.add_reference(pcm, rate)
+            except Exception:
+                pass
+        if rate != target and len(pcm):
+            pcm = resample_poly(pcm, target, rate).astype(np.float32)
+        pcm = np.clip(pcm, -1.0, 1.0)
+        if channels == 2:
+            pcm = np.column_stack((pcm, pcm))
+        try:
+            stream.write(pcm)
+        except Exception as exc:
+            log.debug("escritura de streaming falló: %s", exc)
+
+    def stop(self) -> None:
+        with self._lock:
+            stream = self._stream
+            self._stream = None
+        if stream is not None:
+            try:
+                stream.abort()
+            except Exception:
+                pass
+
+    def status(self) -> dict[str, Any]:
+        return {"open": self.open, "rate": self._rate, "channels": self._channels}

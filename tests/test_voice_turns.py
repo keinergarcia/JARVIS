@@ -229,6 +229,7 @@ class _ManagerHarness:
     def __init__(self, state: str = "speaking") -> None:
         config = load_config(reload=True).model_copy(deep=True)
         config.voice.enabled = True
+        config.voice.live.enabled = False
         config.voice.echo_guard = False
         config.vision.enabled = False
         config.vision.continuous = False
