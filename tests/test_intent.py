@@ -142,6 +142,11 @@ def test_new_session_history_and_prompt_are_clean():
     import time
 
     brain = VoiceBrain(load_config(reload=True))
+    # Aislar el proveedor: este test valida el prompt del camino OpenCode.
+    brain.config = brain.config.model_copy(deep=True)
+    brain.config.intelligence.provider = "opencode"
+    brain.config.intelligence.opencode.enabled = True
+    brain.gateway = None
 
     class Store:
         def recent_voice_turns(self, limit=6):

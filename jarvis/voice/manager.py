@@ -753,8 +753,8 @@ class VoiceManager:
                 "name": "controlar_escritorio",
                 "description": (
                     "Ejecuta una orden de escritorio en Windows: abrir una aplicación o URL, enfocar una "
-                    "ventana, escribir texto, pulsar teclas, hacer clic, desplazarse o hacer clic sobre un texto. "
-                    "Pasa la orden en español tal como la dijo el usuario."
+                    "ventana, hacer clic sobre un texto, escribir texto o pulsar teclas. Pasa la orden en "
+                    "español tal como la dijo el usuario."
                 ),
                 "parameters": {
                     "type": "object",
@@ -765,6 +765,91 @@ class VoiceManager:
                         }
                     },
                     "required": ["orden"],
+                },
+            },
+            {
+                "name": "escribir_texto",
+                "description": (
+                    "Escribe texto con el teclado en la ventana activa (caracteres Unicode, sin límite). "
+                    "Úsala cuando el usuario pida escribir, redactar o teclear algo."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "texto": {"type": "string", "description": "Texto exacto que debe escribirse"}
+                    },
+                    "required": ["texto"],
+                },
+            },
+            {
+                "name": "pulsar_teclas",
+                "description": (
+                    "Pulsa una tecla o combinación de teclas, por ejemplo: enter, escape, ctrl+c, alt+tab, "
+                    "ctrl+shift+escape, f5. Úsala cuando el usuario pida pulsar o presionar teclas."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "teclas": {
+                            "type": "string",
+                            "description": "Combinación de teclas, por ejemplo ctrl+c o enter",
+                        }
+                    },
+                    "required": ["teclas"],
+                },
+            },
+            {
+                "name": "hacer_clic",
+                "description": "Hace clic del ratón (izquierdo, derecho o central) en coordenadas de pantalla.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "x": {"type": "integer", "description": "Coordenada X en pantalla"},
+                        "y": {"type": "integer", "description": "Coordenada Y en pantalla"},
+                        "boton": {
+                            "type": "string",
+                            "description": "Botón: left (izquierdo), right (derecho) o middle (central)",
+                        },
+                    },
+                    "required": ["x", "y"],
+                },
+            },
+            {
+                "name": "mover_raton",
+                "description": "Mueve el cursor del ratón con un movimiento suave hasta coordenadas de pantalla.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "x": {"type": "integer", "description": "Coordenada X destino en pantalla"},
+                        "y": {"type": "integer", "description": "Coordenada Y destino en pantalla"},
+                    },
+                    "required": ["x", "y"],
+                },
+            },
+            {
+                "name": "desplazar",
+                "description": "Desplaza la rueda del ratón (delta positivo hacia arriba, negativo hacia abajo).",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "delta": {"type": "integer", "description": "Cantidad de desplazamiento de la rueda"}
+                    },
+                    "required": ["delta"],
+                },
+            },
+            {
+                "name": "lanzar_mision",
+                "description": (
+                    "Crea y ejecuta en segundo plano una misión autónoma de JARVIS (investigación, tareas "
+                    "multi-paso, agentes). Devuelve el identificador y el estado de la misión."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "objetivo": {"type": "string", "description": "Objetivo completo de la misión"},
+                        "titulo": {"type": "string", "description": "Título corto opcional de la misión"},
+                    },
+                    "required": ["objetivo"],
                 },
             },
             {
@@ -887,6 +972,20 @@ class VoiceManager:
             except Exception:
                 pass
 
+    def _live_automation(self, action: str, params: dict[str, Any], description: str) -> str:
+        automation = getattr(self.runtime, "automation", None)
+        if automation is None or not self.config.privacy.allow_desktop_actions:
+            return "Las acciones de escritorio están desactivadas en la configuración."
+        result = automation.request(action, params, requested_by="voice", wait=False)
+        if result.get("status") == "pending":
+            return (
+                f"He preparado la acción: {description}. "
+                "Queda pendiente de aprobación del usuario en el dashboard."
+            )
+        if result.get("ok"):
+            return f"Hecho: {description}."
+        return "No pude ejecutar la acción: " + str(result.get("error") or "error desconocido")
+
     def _run_live_tool(self, name: str, args: dict[str, Any]) -> str:
         runtime = self.runtime
         if name == "analizar_pantalla":
@@ -919,23 +1018,90 @@ class VoiceManager:
             orden = str(args.get("orden") or "").strip()
             if not orden:
                 return "Falta la orden de escritorio."
-            automation = getattr(runtime, "automation", None)
-            if automation is None or not self.config.privacy.allow_desktop_actions:
-                return "Las acciones de escritorio están desactivadas en la configuración."
             from ..intelligence.brain import _norm, parse_desktop_command
 
-            parsed = parse_desktop_command(orden, _norm(orden))
+            normalized = _norm(orden)
+            typed = re.match(
+                r"^(?:escribe|escribir|teclea|teclear|redacta|redactar)\s+"
+                r"(?:el\s+texto\s+|lo\s+siguiente\s*:?\s*)?(.+)$",
+                orden,
+                re.IGNORECASE,
+            )
+            if typed:
+                texto = typed.group(1).strip().strip('"«»')
+                if texto:
+                    return self._live_automation("type_text", {"text": texto}, f"escribir {len(texto)} caracteres")
+            keys = re.match(
+                r"^(?:pulsa|pulsar|presiona|presionar)\s+"
+                r"(?:la\s+tecla\s+|las\s+teclas\s+|la\s+combinacion\s+)?"
+                r"([a-z0-9+]+(?:\s*\+\s*[a-z0-9+]+)*)$",
+                normalized,
+            )
+            if keys:
+                combo = keys.group(1).replace(" ", "")
+                return self._live_automation("send_keys", {"keys": combo}, f"pulsar {combo}")
+            parsed = parse_desktop_command(orden, normalized)
             if parsed is None:
                 return "No he entendido qué acción de escritorio quiere que haga."
-            action = automation.request(parsed["action"], parsed["params"], requested_by="voice", wait=False)
-            if action.get("status") == "pending":
-                return (
-                    f"He preparado la acción: {parsed['description']}. "
-                    "Queda pendiente de aprobación del usuario en el dashboard."
-                )
-            if action.get("ok"):
-                return f"Hecho: {parsed['description']}."
-            return "No pude ejecutar la acción: " + str(action.get("error") or "error desconocido")
+            return self._live_automation(parsed["action"], parsed["params"], str(parsed["description"]))
+        if name == "escribir_texto":
+            texto = str(args.get("texto") or args.get("text") or "")
+            if not texto:
+                return "Falta el texto a escribir."
+            return self._live_automation("type_text", {"text": texto}, f"escribir {len(texto)} caracteres")
+        if name == "pulsar_teclas":
+            teclas = str(args.get("teclas") or args.get("keys") or "").strip()
+            if not teclas:
+                return "Falta la combinación de teclas."
+            return self._live_automation("send_keys", {"keys": teclas}, f"pulsar {teclas}")
+        if name == "hacer_clic":
+            try:
+                x, y = int(args.get("x")), int(args.get("y"))
+            except (TypeError, ValueError):
+                return "Coordenadas inválidas."
+            boton = str(args.get("boton") or args.get("button") or "left").strip().lower() or "left"
+            return self._live_automation("click", {"x": x, "y": y, "button": boton}, f"hacer clic en ({x}, {y})")
+        if name == "mover_raton":
+            try:
+                x, y = int(args.get("x")), int(args.get("y"))
+            except (TypeError, ValueError):
+                return "Coordenadas inválidas."
+            mouse = getattr(runtime, "mouse", None)
+            if mouse is None or not getattr(mouse, "enabled", False):
+                return "El control de ratón está desactivado en Privacidad."
+            try:
+                mouse.move_to(x, y, block=False)
+            except Exception as exc:
+                return f"No pude mover el ratón: {exc}"
+            return f"Moviendo el cursor a ({x}, {y})."
+        if name == "desplazar":
+            try:
+                delta = int(args.get("delta", 0))
+            except (TypeError, ValueError):
+                return "Delta inválido."
+            return self._live_automation("scroll", {"delta": delta}, f"desplazar la rueda {delta}")
+        if name == "lanzar_mision":
+            objetivo = str(args.get("objetivo") or args.get("goal") or "").strip()
+            if not objetivo:
+                return "Falta el objetivo de la misión."
+            engine = getattr(runtime, "mission_engine", None)
+            if engine is None:
+                return "El motor de misiones no está disponible."
+            titulo = str(args.get("titulo") or "").strip()
+            mission = engine.create(objetivo, title=titulo)
+            started = engine.start(mission.id)
+            status_value = getattr(getattr(started, "status", None), "value", str(getattr(started, "status", "")))
+            if status_value in {"queued", "approved", "running"}:
+                threading.Thread(
+                    target=engine.run_mission,
+                    args=(mission.id,),
+                    name=f"jarvis-mission-{mission.id}",
+                    daemon=True,
+                ).start()
+            return (
+                f"Misión lanzada en segundo plano (id {mission.id}, estado {status_value}): "
+                f"{truncate(objetivo, 140)}."
+            )
         if name == "hora_y_fecha":
             from datetime import datetime
 

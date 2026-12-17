@@ -87,7 +87,7 @@ local: **no se transmite audio hasta oír «JARVIS»**.
     "enabled": true,
     "provider": "gemini",
     "model": "gemini-3.8-live",      // también gemini-4-live, gemini-2.5-flash-native-audio-latest…
-    "voice": "Aoede",
+    "voice": "Charon",               // voz masculina grave (Puck, Fenrir, Orus también son masculinas)
     "api_key_env": "GEMINI_API_KEY", // la clave se lee del secretstore (gemini_api_key) o de esta variable
     "vad_enabled": true,             // VAD de servidor (detección automática de actividad)
     "vad_silence_duration_ms": 550,  // fin de turno tras este silencio
@@ -101,6 +101,7 @@ local: **no se transmite audio hasta oír «JARVIS»**.
 - La clave se guarda en `data/secrets.json` con `secretstore.set_secret("gemini_api_key", "...")` (o se define `GEMINI_API_KEY`); nunca va en `jarvis.json`.
 - Para volver al pipeline 100 % local (Vosk → Silero → Whisper → LLM → Piper), pon `voice.live.enabled=false` y reinicia.
 - La respuesta de audio se reproduce por `voice.output_device` (en este equipo, «Altavoces (Realtek(R) Audio)»).
+- Herramientas del modo Live (function calling): `analizar_pantalla`, `leer_pantalla`, `ventana_activa`, `controlar_escritorio`, `escribir_texto`, `pulsar_teclas`, `hacer_clic`, `mover_raton`, `desplazar`, `lanzar_mision`, `hora_y_fecha`, `buscar_memoria`, `recordar` y `observacion_pantalla`. Con `privacy.allow_desktop_actions=true`, `privacy.require_action_approval=false` y `automation.allow_mouse_movement=true` se ejecutan al momento sin pedir confirmación; `lanzar_mision` corre en segundo plano. La persona, la memoria persistente, el historial reciente y el contexto del escritorio se inyectan en el `systemInstruction` de cada sesión.
 
 ## 4. Arrancar
 
