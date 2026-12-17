@@ -13,7 +13,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import cv2
 import httpx
 import numpy as np
 
@@ -63,10 +62,6 @@ class LocalVLM:
         self._disk_models_cache: tuple[float, list[dict[str, Any]] | None] | None = None
         self._lock = threading.Lock()
         self._last_used = 0.0
-
-    @property
-    def last_used(self) -> float:
-        return self._last_used
 
     def mark_used(self) -> None:
         self._last_used = time.time()

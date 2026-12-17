@@ -3,7 +3,6 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-import shutil
 import sqlite3
 import threading
 import time
@@ -185,9 +184,6 @@ class BrainStore:
         except Exception:
             data["embedding"] = []
         return data
-
-    def _fts_delete(self, node_id: str) -> None:
-        self._conn.execute("DELETE FROM brain_fts WHERE node_id = ?", (node_id,))
 
     def _fts_insert(self, node: dict[str, Any]) -> None:
         self._conn.execute(

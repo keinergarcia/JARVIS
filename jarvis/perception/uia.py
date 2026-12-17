@@ -4,7 +4,6 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..models import WindowInfo
 from ..util import truncate
 from .windows import active_window
 

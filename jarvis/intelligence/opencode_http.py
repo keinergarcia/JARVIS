@@ -481,34 +481,3 @@ class OpenCodeHTTPClient:
                 ):
                     continue
                 yield event
-
-
-def stream_turn(
-    client: OpenCodeHTTPClient,
-    session_id: str,
-    text: str,
-    *,
-    stop_event: Any | None = None,
-    assistant_message_id: str = "",
-) -> Iterator[str]:
-    """Yield text deltas for one turn, filtering by session and message id."""
-    turn = OpenCodeTurn(session_id, assistant_message_id=assistant_message_id)
-    client.prompt(session_id, text)
-    for event in client.stream_events(
-        session_id=session_id,
-        assistant_message_id=turn.assistant_message_id,
-        stop_event=stop_event,
-    ):
-        delta = turn.accept(event)
-        if delta:
-            yield delta
-        if event.type in {
-            "session.text.ended",
-            "session.execution.succeeded",
-            "session.execution.failed",
-            "session.execution.interrupted",
-            "session.idle",
-            "session.error",
-        }:
-            if turn.ended or event.type != "session.text.ended":
-                return

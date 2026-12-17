@@ -16,7 +16,6 @@ still works and stays fully local.
 from __future__ import annotations
 
 import difflib
-import hashlib
 import json
 import math
 import re

@@ -4,15 +4,13 @@ Every tool is local, typed and sandboxed. Network access is read-only and
 SSRF-checked. Destructive or state-changing tools are ``ask`` and therefore go
 through the approval broker; ``write_file`` never leaves the workspace.
 
-Shell execution is intentionally not registered. ``register_shell_tool`` exists
-for an explicit opt-in build, but it is never called by default.
+Shell execution is intentionally not registered.
 """
 
 from __future__ import annotations
 
 import html
 import ipaddress
-import json
 import os
 import platform
 import re
@@ -725,45 +723,5 @@ def register_builtin_tools(registry: ToolRegistry) -> None:
             category="web",
             required=("question",),
             timeout_s=180.0,
-        )
-    )
-
-
-def register_shell_tool(registry: ToolRegistry) -> None:
-    """Explicit opt-in power tool. Never called by default."""
-
-    def _run_shell(command: str = "", timeout: float = 30.0) -> dict[str, Any]:
-        import subprocess
-
-        completed = subprocess.run(
-            ["powershell", "-NoProfile", "-NonInteractive", "-Command", command],
-            capture_output=True,
-            text=True,
-            timeout=min(max(float(timeout), 1.0), 120.0),
-            shell=False,
-        )
-        return {
-            "returncode": completed.returncode,
-            "stdout": completed.stdout[-20_000:],
-            "stderr": completed.stderr[-8_000:],
-        }
-
-    registry.register(
-        ToolSpec(
-            name="run_shell",
-            description="Ejecuta PowerShell. Herramienta de alto riesgo, solo opt-in.",
-            parameters={
-                "type": "object",
-                "properties": {
-                    "command": {"type": "string"},
-                    "timeout": {"type": "number", "default": 30},
-                },
-                "required": ["command"],
-            },
-            handler=_run_shell,
-            risk=RiskTier.BLOCK,
-            category="power",
-            required=("command",),
-            timeout_s=130.0,
         )
     )

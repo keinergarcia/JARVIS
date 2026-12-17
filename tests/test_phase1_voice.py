@@ -11,7 +11,6 @@ from scipy.signal import resample_poly
 from jarvis.config import load_config
 from jarvis.intelligence.brain import BrainResponse
 from jarvis.service.runtime import JarvisRuntime
-from jarvis.voice.audio import read_wav
 from jarvis.voice.manager import VoiceManager
 from jarvis.voice.stt import WhisperSTT
 from jarvis.voice.tts import PiperTTS

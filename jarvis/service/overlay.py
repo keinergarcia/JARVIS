@@ -1,10 +1,8 @@
 from __future__ import annotations
 
 import os
-import queue
 import subprocess
 import threading
-import time
 import webbrowser
 from pathlib import Path
 from typing import Any, TYPE_CHECKING

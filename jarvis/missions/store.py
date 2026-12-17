@@ -19,7 +19,6 @@ from ..util import new_id, safe_json
 from .models import (
     Mission,
     MissionBudget,
-    MissionSpent,
     MissionStatus,
     MissionTask,
     TaskStatus,

@@ -9,7 +9,6 @@ from typing import Any
 import psutil
 
 from ..models import Monitor, WindowInfo
-from ..util import clamp
 
 # Per-monitor DPI awareness v2. Call before enumerating monitors.
 try:  # pragma: no cover - platform guard
@@ -347,34 +346,6 @@ def focus_window(hwnd: int) -> bool:
         return False
 
 
-def screen_size() -> tuple[int, int]:
-    monitors = get_monitors()
-    left = min(m.x for m in monitors)
-    top = min(m.y for m in monitors)
-    right = max(m.x + m.width for m in monitors)
-    bottom = max(m.y + m.height for m in monitors)
-    return right - left, bottom - top
-
-
-def virtual_screen_bounds() -> dict[str, int]:
-    monitors = get_monitors()
-    left = min(m.x for m in monitors)
-    top = min(m.y for m in monitors)
-    right = max(m.x + m.width for m in monitors)
-    bottom = max(m.y + m.height for m in monitors)
-    return {"x": left, "y": top, "width": right - left, "height": bottom - top}
-
-
-def describe_workspace() -> dict[str, Any]:
-    active = active_window()
-    return {
-        "monitors": [m.to_dict() for m in get_monitors()],
-        "active_window": active.to_dict() if active else None,
-        "virtual_bounds": virtual_screen_bounds(),
-        "scale_hint": clamp(1.0, 0.5, 4.0),
-    }
-
-
 def root_window_at(x: int, y: int) -> int:
     try:
         hwnd = user32.WindowFromPoint(POINT(int(x), int(y)))
@@ -416,7 +387,3 @@ def cursor_position() -> dict[str, Any] | None:
         "relative_y": y - monitor.y if monitor else None,
         "window": window.to_dict() if window else None,
     }
-
-
-def get_own_pid() -> int:
-    return psutil.Process().pid

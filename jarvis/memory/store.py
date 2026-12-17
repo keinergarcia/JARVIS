@@ -6,7 +6,7 @@ import sqlite3
 import threading
 import time
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 from ..config import DATA_DIR, ensure_dirs
 from ..util import new_id, safe_json, truncate
@@ -244,45 +244,6 @@ class MemoryStore:
         )
         self._conn.commit()
 
-    def latest_frame_row(self, monitor_index: int | None = None) -> dict[str, Any] | None:
-        query = "SELECT * FROM frames"
-        params: list[Any] = []
-        if monitor_index is not None:
-            query += " WHERE monitor_index = ?"
-            params.append(monitor_index)
-        query += " ORDER BY ts DESC LIMIT 1"
-        with self._lock:
-            row = self._conn.execute(query, params).fetchone()
-        if not row:
-            return None
-        return {
-            "id": row["id"],
-            "ts": row["ts"],
-            "monitor_index": row["monitor_index"],
-            "width": row["width"],
-            "height": row["height"],
-            "change_score": row["change_score"],
-            "window_title": row["window_title"],
-            "process": row["process"],
-            "sha256": row["sha256"],
-        }
-
-    def get_frame(self, frame_id: str) -> dict[str, Any] | None:
-        with self._lock:
-            row = self._conn.execute("SELECT * FROM frames WHERE id = ?", (frame_id,)).fetchone()
-        if not row:
-            return None
-        return {
-            "id": row["id"],
-            "ts": row["ts"],
-            "monitor_index": row["monitor_index"],
-            "width": row["width"],
-            "height": row["height"],
-            "jpeg": bytes(row["jpeg"]),
-            "thumb": bytes(row["thumb"]) if row["thumb"] else None,
-            "window_title": row["window_title"],
-            "process": row["process"],
-        }
 
     # --------------------------------------------------------------------- ocr
     def add_ocr(
@@ -332,15 +293,6 @@ class MemoryStore:
             "language": row["language"],
         }
 
-    def recent_ocr_text(self, limit: int = 5, max_chars: int = 4000) -> str:
-        with self._lock:
-            rows = self._conn.execute(
-                "SELECT ts, monitor_index, text FROM ocr ORDER BY ts DESC LIMIT ?", (limit,)
-            ).fetchall()
-        pieces = []
-        for row in rows:
-            pieces.append(f"[{time.strftime('%H:%M:%S', time.localtime(row['ts']))} monitor {row['monitor_index']}]\n{row['text']}")
-        return truncate("\n\n".join(pieces), max_chars)
 
     # ---------------------------------------------------------------- analyses
     def add_analysis(
@@ -623,9 +575,6 @@ class MemoryStore:
             )
         results.sort(key=lambda item: item.get("ts", 0), reverse=True)
         return results[:limit]
-
-    def history_for_context(self, seconds: float = 600, limit: int = 12) -> list[dict[str, Any]]:
-        return self.recent_events(limit=limit, since=time.time() - seconds)
 
     def purge(self, retention_days: int, max_frames: int) -> dict[str, int]:
         cutoff = time.time() - retention_days * 86400

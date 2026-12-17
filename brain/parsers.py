@@ -6,7 +6,6 @@ import zipfile
 import zlib
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 TEXT_SUFFIXES = {
     ".txt", ".md", ".markdown", ".rst", ".log", ".csv", ".tsv", ".json",

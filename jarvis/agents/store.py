@@ -163,11 +163,6 @@ class AgentStore:
             ).fetchall()
         return [AgentProfile.from_row(row) for row in rows]
 
-    def delete_agent(self, agent_id: str) -> bool:
-        with self._lock:
-            cursor = self._conn.execute("DELETE FROM agents WHERE id=?", (agent_id,))
-            self._conn.commit()
-        return bool(cursor.rowcount)
 
     # ------------------------------------------------------------------ runs
     def create_run(self, agent_id: str, prompt: str, budget: dict[str, Any] | None = None) -> AgentRun:

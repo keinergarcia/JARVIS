@@ -13,7 +13,6 @@ templates in task arguments.
 
 from __future__ import annotations
 
-import json
 import re
 import threading
 import time
@@ -324,16 +323,6 @@ class MissionEngine:
         )
         prompt = str(task.args.get("prompt") or mission.goal)
         return self.brain(prompt, context)
-
-    def _default_verify(self, task: MissionTask, result: str) -> tuple[bool, str]:
-        text = (result or "").strip()
-        if not text:
-            return False, "Resultado vacío"
-        lowered = text.casefold()
-        for marker in ("traceback (most recent call last)", "error:", "failed:", "access denied"):
-            if marker in lowered[:400]:
-                return False, f"El resultado contiene '{marker}'"
-        return True, "ok"
 
     def _execute_task(self, mission: Mission, task: MissionTask) -> tuple[bool | None, str]:
         claimed = self.store.claim_task(task.id)

@@ -95,7 +95,6 @@
       "agent": "",
       "timeout_seconds": 60,
       "persistent_session": false,
-      "allow_tools": false,
       "transport": "cli",
       "streaming": false,
       "probe_via_http": true

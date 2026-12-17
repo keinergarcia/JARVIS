@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Callable
 
 import cv2
@@ -13,7 +13,6 @@ from ..config import CaptureConfig, VisionConfig
 from ..logging_setup import get_logger
 from ..models import Monitor
 from ..perception.windows import get_monitors
-from ..util import resize_max
 
 log = get_logger("capture")
 

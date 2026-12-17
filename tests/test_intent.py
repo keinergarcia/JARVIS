@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from jarvis.config import load_config
 from jarvis.intelligence.brain import BrainResponse, VoiceBrain
-from jarvis.voice.wake import ExactWakeMatcher, normalize_text
+from jarvis.voice.keywords import ExactWakeMatcher, normalize_text
 
 
 def test_exact_wake_matcher_variants():

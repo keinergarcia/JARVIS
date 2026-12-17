@@ -39,7 +39,6 @@ from ..util import (
     decode_jpeg,
     encode_jpeg,
     new_id,
-    resize_max,
     sha256_bytes,
     thumbnail_jpeg,
     truncate,

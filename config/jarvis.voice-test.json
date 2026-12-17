@@ -88,8 +88,7 @@
       "model": "opencode-go/deepseek-v4.1-flash",
       "agent": "",
       "timeout_seconds": 120,
-      "persistent_session": true,
-      "allow_tools": false
+      "persistent_session": true
     },
     "lmstudio": {
       "enabled": true,

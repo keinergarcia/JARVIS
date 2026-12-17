@@ -28,7 +28,6 @@ MOUSEEVENTF_RIGHTDOWN = 0x0008
 MOUSEEVENTF_RIGHTUP = 0x0010
 MOUSEEVENTF_MIDDLEDOWN = 0x0020
 MOUSEEVENTF_MIDDLEUP = 0x0040
-MOUSEEVENTF_WHEEL = 0x0800
 MOUSEEVENTF_ABSOLUTE = 0x8000
 MOUSEEVENTF_VIRTUALDESK = 0x4000
 
@@ -47,7 +46,6 @@ class MouseBackend(Protocol):
     def screen_bounds(self) -> tuple[int, int, int, int]: ...
     def move_abs(self, x: int, y: int) -> None: ...
     def button(self, button: str, down: bool) -> None: ...
-    def wheel(self, delta: int) -> None: ...
 
 
 class Win32MouseBackend:
@@ -111,9 +109,6 @@ class Win32MouseBackend:
         }.get((button, down))
         if flags:
             self._send(0, 0, flags)
-
-    def wheel(self, delta: int) -> None:
-        self._send(0, 0, MOUSEEVENTF_WHEEL, int(delta))
 
 
 @dataclass(slots=True)
@@ -325,11 +320,6 @@ class MouseController:
         finally:
             self.backend.button(button, False)
         return {"ok": True, "from": [x1, y1], "to": [x2, y2], "button": button}
-
-    def scroll(self, delta: int) -> dict[str, Any]:
-        self._ensure()
-        self.backend.wheel(int(delta))
-        return {"ok": True, "delta": int(delta)}
 
     def follow(
         self,

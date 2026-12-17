@@ -42,11 +42,6 @@ class PlannedTask:
         }
 
 
-def _slug(text: str) -> str:
-    value = re.sub(r"[^\w\-]+", "-", text.lower(), flags=re.UNICODE).strip("-")
-    return value[:48] or "mision"
-
-
 def _words(goal: str) -> set[str]:
     return set(re.findall(r"\b[\wáéíóúüñ]+\b", goal.casefold(), flags=re.UNICODE))
 

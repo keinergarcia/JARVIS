@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import io
 import threading
-import time
 import wave
 from dataclasses import dataclass
 from typing import Any, Callable
@@ -319,16 +318,6 @@ def available_input_devices(current: str | int | None = None) -> list[dict[str, 
     )
     result.extend(grouped)
     return result
-
-
-def write_wav_pcm(pcm: np.ndarray, sample_rate: int, path: str) -> None:
-    data = np.clip(pcm, -1.0, 1.0)
-    int16 = (data * 32767.0).astype(np.int16)
-    with wave.open(path, "wb") as wf:
-        wf.setnchannels(1)
-        wf.setsampwidth(2)
-        wf.setframerate(sample_rate)
-        wf.writeframes(int16.tobytes())
 
 
 def read_wav(path: str, target_rate: int = TARGET_RATE) -> tuple[np.ndarray, int]:

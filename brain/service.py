@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-import json
 import queue
 import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Iterable
+from typing import Any, Callable
 
 from jarvis.config import ROOT, BrainConfig, JarvisConfig
 from jarvis.events import Event

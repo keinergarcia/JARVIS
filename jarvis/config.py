@@ -69,14 +69,6 @@ class VoiceConfig(BaseModel):
     # abre la sesión de audio en streaming con el proveedor.
     live: "LiveConfig" = Field(default_factory=lambda: LiveConfig())
 
-    @model_validator(mode="after")
-    def _only_local_wake(self) -> "VoiceConfig":
-        if not self.save_audio:
-            return self
-        # Saving audio is deliberately hard to enable: it must be explicit in
-        # config AND we never enable it from the dashboard.
-        return self
-
 
 class LiveConfig(BaseModel):
     """Conversación de voz en tiempo real (tipo ChatGPT Live).
@@ -196,7 +188,6 @@ class OpenCodeSettings(BaseModel):
     agent: str = ""
     timeout_seconds: int = Field(default=120, ge=10, le=600)
     persistent_session: bool = True
-    allow_tools: bool = False
     # FASE 2 (preparación): el CLI sigue siendo el transporte por defecto.
     transport: Literal["cli", "http"] = "cli"
     streaming: bool = False

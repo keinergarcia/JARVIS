@@ -135,12 +135,6 @@ class SafetyPolicy:
         self.whitelist = list(DEFAULT_WHITELIST if whitelist is None else whitelist)
         self.default_tier = default_tier
 
-    def add_blacklist(self, *patterns: str) -> None:
-        self.blacklist.extend(pattern for pattern in patterns if pattern.strip())
-
-    def add_whitelist(self, *patterns: str) -> None:
-        self.whitelist.extend(pattern for pattern in patterns if pattern.strip())
-
     def evaluate(
         self,
         tool: str,

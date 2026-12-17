@@ -53,10 +53,6 @@ class WhisperSTT:
         self._loaded_paths: dict[str, str] = {}
         self._last_used = 0.0
 
-    @property
-    def last_used(self) -> float:
-        return self._last_used
-
     def idle_seconds(self) -> float:
         return max(0.0, time.time() - self._last_used) if self._last_used else 0.0
 
@@ -170,13 +166,6 @@ class WhisperSTT:
                 error=self._error,
                 available=False,
             )
-
-    def warmup(self, sizes: list[str] | None = None) -> None:
-        for size in sizes or [self.config.voice.stt_model]:
-            try:
-                self._get_model(size)
-            except Exception as exc:
-                log.warning("no se pudo cargar Whisper %s: %s", size, exc)
 
     def unload(self) -> None:
         with self._lock:

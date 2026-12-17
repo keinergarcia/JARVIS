@@ -3,20 +3,16 @@ from __future__ import annotations
 import asyncio
 import os
 import secrets
-import subprocess
-import sys
 import threading
 import time
 from contextlib import asynccontextmanager
-from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import Body, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from ..automation.actions import DesktopAutomation
 from ..config import ROOT, JarvisConfig, ensure_token, load_config, save_config
 from ..events import Event
 from ..intelligence.gateway import ModelGateway, providers_from_config

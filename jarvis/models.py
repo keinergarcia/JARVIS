@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 
@@ -120,28 +120,4 @@ class VoiceStatus:
             "listening": self.listening,
             "speaking": self.speaking,
             "error": self.error,
-        }
-
-
-@dataclass(slots=True)
-class ActionRequest:
-    id: str
-    action: str
-    params: dict[str, Any]
-    status: str = "pending"
-    created_ts: float = 0.0
-    expires_ts: float = 0.0
-    requested_by: str = "mcp"
-    result: dict[str, Any] = field(default_factory=dict)
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "id": self.id,
-            "action": self.action,
-            "params": self.params,
-            "status": self.status,
-            "created_ts": self.created_ts,
-            "expires_ts": self.expires_ts,
-            "requested_by": self.requested_by,
-            "result": self.result,
         }

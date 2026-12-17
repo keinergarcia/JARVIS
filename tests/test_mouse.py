@@ -10,7 +10,6 @@ class FakeBackend:
         self.pos = (0, 0)
         self.moves: list[tuple[int, int]] = []
         self.buttons: list[tuple[str, bool]] = []
-        self.wheels: list[int] = []
 
     def position(self):
         return self.pos
@@ -24,9 +23,6 @@ class FakeBackend:
 
     def button(self, button, down):
         self.buttons.append((button, down))
-
-    def wheel(self, delta):
-        self.wheels.append(delta)
 
 
 def test_disabled_controller_blocks_motion():

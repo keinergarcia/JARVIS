@@ -16,12 +16,13 @@ from ..intelligence.brain import VoiceBrain
 import numpy as np
 from .audio import AudioPlayer, LiveAudioPlayer, Microphone, available_input_devices, describe_input_device, list_audio_devices
 from .echo import EchoGuard
+from .keywords import normalize_text
 from .live import GeminiLiveSession
 from .stt import WhisperSTT
 from .trace import VoiceTurnTrace
 from .tts import PiperTTS
 from .vad import SileroVAD, SpeechSegment, create_segmenter
-from .wake import HybridWake, WakeEvent, normalize_text
+from .wake import HybridWake, WakeEvent
 
 if TYPE_CHECKING:
     from ..service.runtime import JarvisRuntime
@@ -39,8 +40,6 @@ _COMMAND_STARTERS = {
 
 
 def _looks_like_command(text: str) -> bool:
-    from .keywords import normalize_text
-
     tokens = set(normalize_text(text).split())
     return bool(tokens & _COMMAND_STARTERS)
 

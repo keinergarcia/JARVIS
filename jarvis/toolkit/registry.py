@@ -171,12 +171,6 @@ class ToolRegistry:
             if selected is None or name in selected
         ]
 
-    def describe(self) -> str:
-        lines = []
-        for name in self.names():
-            spec = self._tools[name]
-            lines.append(f"- {name} [{spec.risk.value}] ({spec.category}): {spec.description}")
-        return "\n".join(lines)
 
     # ------------------------------------------------------------------ execution
     def execute(

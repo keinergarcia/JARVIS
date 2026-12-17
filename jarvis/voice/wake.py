@@ -15,7 +15,7 @@ import numpy as np
 
 from ..config import JarvisConfig
 from ..logging_setup import get_logger
-from .keywords import ExactWakeMatcher, normalize_text
+from .keywords import ExactWakeMatcher
 from .vosk_wake import VoskKeywordDetector
 
 log = get_logger("voice.wake")
@@ -64,10 +64,6 @@ class WakeDetector:
     @property
     def available(self) -> bool:
         return self.model is not None
-
-    @property
-    def last_score(self) -> float:
-        return self._score
 
     def feed(self, audio: np.ndarray) -> float:
         if self.model is None:

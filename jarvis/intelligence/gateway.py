@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
-from ..config import DATA_DIR, JarvisConfig, ensure_dirs
+from ..config import JarvisConfig, ensure_dirs
 from ..events import Event
 from .. import providers as provider_registry
 from .. import secretstore

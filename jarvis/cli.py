@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
-from .config import MODEL_DIR, ROOT, JarvisConfig, ensure_token, load_config
+from .config import MODEL_DIR, ROOT, ensure_token, load_config
 from .logging_setup import setup_logging
 
 EDGE_PATHS = [
@@ -368,7 +368,6 @@ def cmd_voice_check(args: argparse.Namespace) -> int:
     if args.record:
         from .voice.audio import Microphone
         from .voice.stt import WhisperSTT
-        from .voice.vad import SileroVAD
 
         audio_chunks: list[Any] = []
         print(f"Grabando {args.record:.1f} s desde el micrófono configurado. No se guarda audio.")

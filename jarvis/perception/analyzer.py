@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import threading
-import time
 from typing import Any
 
 import cv2
@@ -218,16 +217,3 @@ class ScreenAnalyzer:
         elif result.error:
             log.warning("análisis visual falló: %s", result.error)
         return result
-
-    def maybe_event_analysis(self, frame: FrameMeta | None, window: WindowInfo | None) -> bool:
-        if not self.config.vision.vlm_event_analysis:
-            return False
-        if self.config.vision.vlm_analysis != "on_demand_and_events":
-            return False
-        now = time.time()
-        if now - self._last_auto_analysis < self.config.vision.vlm_cooldown_seconds:
-            return False
-        if frame is None:
-            return False
-        self._last_auto_analysis = now
-        return True

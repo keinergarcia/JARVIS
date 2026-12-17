@@ -114,7 +114,6 @@
       "agent": "",
       "timeout_seconds": 60,
       "persistent_session": true,
-      "allow_tools": false,
       "transport": "http",
       "streaming": true,
       "http_base_url": "",

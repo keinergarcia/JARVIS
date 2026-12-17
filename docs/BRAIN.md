@@ -108,9 +108,9 @@ http://127.0.0.1:8765/brain
 
 La página se sirve con el token inyectado, igual que el dashboard. Incluye:
 
-- cerebro holográfico central con actividad;
-- nodos 3D por tipo, tamaño por grado/importancia;
-- conexiones por relación;
+- red de entidades y proyectos conectados, sin ilustración de cerebro;
+- nodos agrupados por proyecto, coloreados por grupo y dimensionados por conexiones;
+- relaciones reales de la memoria, destacadas al pasar o seleccionar un nodo;
 - rotación, zoom, desplazamiento y selección;
 - búsqueda, filtros, proyectos, confianza y ventana temporal;
 - panel de detalle con fuente, fecha, confianza, entidades, conexiones,

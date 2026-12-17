@@ -88,7 +88,6 @@ class GeminiLiveSession:
         # Configuración por sesión (la prepara el VoiceManager antes de start()).
         self._tools: list[dict[str, Any]] | None = None
         self._system_instruction: str | None = None
-        self._session_has_system = False
 
     # ------------------------------------------------------------------ key
     def _resolve_key(self) -> str:
@@ -111,10 +110,6 @@ class GeminiLiveSession:
     @property
     def playing(self) -> bool:
         return self._playing
-
-    @property
-    def output_rate(self) -> int:
-        return self._output_rate
 
     def configure(
         self,
@@ -439,8 +434,6 @@ class GeminiLiveSession:
         except Exception:
             pass
 
-    def wait_ready(self, timeout: float = 20.0) -> bool:
-        return self._ready.wait(timeout) and self._connected
 
     # ------------------------------------------------------------------ status
     def status(self) -> dict[str, Any]:

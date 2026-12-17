@@ -1,15 +1,11 @@
 from __future__ import annotations
 
-import asyncio
 import hashlib
-import json
-import math
-import os
 import re
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 import cv2
 import numpy as np
@@ -22,10 +18,6 @@ def now() -> float:
 def new_id(prefix: str = "") -> str:
     value = uuid.uuid4().hex[:16]
     return f"{prefix}_{value}" if prefix else value
-
-
-def clamp(value: float, low: float, high: float) -> float:
-    return max(low, min(high, value))
 
 
 def truncate(text: str, limit: int, suffix: str = "…") -> str:
@@ -56,13 +48,6 @@ def safe_json(value: Any) -> Any:
     if isinstance(value, (str, int, float, bool)) or value is None:
         return value
     return str(value)
-
-
-def atomic_write_json(path: Path, value: Any) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -120,17 +105,6 @@ def thumbnail_jpeg(image: np.ndarray, width: int = 360, quality: int = 70) -> by
     return encode_jpeg(thumb, max_width=width, quality=quality)
 
 
-def _gray_small(image: np.ndarray, size: tuple[int, int] = (64, 36)) -> np.ndarray:
-    gray = cv2.cvtColor(ensure_rgb(image), cv2.COLOR_RGB2GRAY)
-    return cv2.resize(gray, size, interpolation=cv2.INTER_AREA)
-
-
-def mean_abs_diff(a: np.ndarray, b: np.ndarray) -> float:
-    ga = _gray_small(a).astype(np.float32)
-    gb = _gray_small(b).astype(np.float32)
-    return float(np.mean(np.abs(ga - gb)) / 255.0)
-
-
 def dhash64(image: np.ndarray) -> int:
     gray = cv2.cvtColor(ensure_rgb(image), cv2.COLOR_RGB2GRAY)
     small = cv2.resize(gray, (9, 8), interpolation=cv2.INTER_AREA)
@@ -143,30 +117,6 @@ def dhash64(image: np.ndarray) -> int:
 
 def hamming64(a: int, b: int) -> int:
     return int((a ^ b).bit_count())
-
-
-def image_signature(image: np.ndarray) -> tuple[float, int]:
-    """Return (change score 0..1, dhash) for a frame."""
-    return mean_abs_diff(image, image), dhash64(image)
-
-
-def normalize_angle(value: float) -> float:
-    return value % (2 * math.pi)
-
-
-async def maybe_await(value: Any) -> Any:
-    if asyncio.iscoroutine(value) or hasattr(value, "__await__"):
-        return await value
-    return value
-
-
-def run_async(coro: Any) -> Any:
-    """Run a coroutine from a worker thread. Never call from the event loop."""
-    try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        return asyncio.run(coro)
-    raise RuntimeError("run_async() cannot be called from a running event loop")
 
 
 def strip_markdown_for_speech(text: str) -> str:
@@ -273,16 +223,3 @@ def split_sentences(text: str, max_chars: int = 280) -> list[str]:
         if chunk:
             final.append(chunk)
     return final
-
-
-def iter_chunks(data: bytes, size: int = 65536) -> Iterable[bytes]:
-    for offset in range(0, len(data), size):
-        yield data[offset : offset + size]
-
-
-def probe_image_shape(data: bytes) -> tuple[int, int]:
-    array = np.frombuffer(data, dtype=np.uint8)
-    image = cv2.imdecode(array, cv2.IMREAD_COLOR)
-    if image is None:
-        return 0, 0
-    return int(image.shape[1]), int(image.shape[0])

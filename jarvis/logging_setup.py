@@ -8,20 +8,6 @@ from pathlib import Path
 from .config import LOG_DIR, ensure_dirs
 
 
-class SecretFilter(logging.Filter):
-    def __init__(self, secrets: list[str] | None = None) -> None:
-        super().__init__()
-        self.secrets = [s for s in (secrets or []) if s]
-
-    def filter(self, record: logging.LogRecord) -> bool:
-        message = record.getMessage()
-        for secret in self.secrets:
-            if secret in message:
-                record.msg = message.replace(secret, "[REDACTED]")
-                record.args = ()
-        return True
-
-
 def setup_logging(level: str = "INFO", max_bytes: int = 10 * 1024 * 1024, backup_count: int = 3) -> logging.Logger:
     ensure_dirs()
     logger = logging.getLogger("jarvis")
